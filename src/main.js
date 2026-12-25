@@ -17,7 +17,7 @@ const guestProfile = () => store.get('profile', { name: '', school: '', hab: [..
 const S = {
   user: null, listings: [], profile: guestProfile(), saved: store.get('saved', []),
   filters: { byty: emptyFilter(), lide: emptyFilter() },
-  draft: store.get('draft', null), chat: null, sentTo: null, returnTo: null, poll: 0,
+  draft: store.get('draft', null), chat: null, sentTo: null, returnTo: null, fold: false, poll: 0,
 };
 
 // Obrazovka -------------------------------------------------------------------
@@ -65,6 +65,7 @@ function drawList(kind) {
     price: (a, b) => (view.total(a) - view.total(b)) * (flat ? 1 : -1),
     date: (a, b) => a.available_from.localeCompare(b.available_from),
   }[f.sort]);
+  $('fold-text').textContent = view.filterText(kind, f);
   $('list').innerHTML = view.results(kind, rows, all.length > 0, S);
 }
 
@@ -128,7 +129,7 @@ async function route() {
     if (page) return show(view.detail(listing, S));
     if (hash === 'lide' || hash === 'byty') {
       if (hash === 'lide' && needLogin()) return;
-      show(view.list(hash, S.filters[hash]));
+      show(view.list(hash, S.filters[hash], S.fold));
       return drawList(hash);
     }
     if (hash === 'pridat') { if (needLogin()) return; S.draft ??= newDraft(); return show(view.listingForm(S.draft)); }
@@ -234,9 +235,14 @@ document.addEventListener('click', async (e) => {
   const d = b.dataset;
   if (d.save) toggleSaved(d.save, b);
   else if (d.quick) send(d.quick);
-  else if (d.reset) { S.filters[d.reset] = emptyFilter(); show(view.list(d.reset, S.filters[d.reset])); drawList(d.reset); }
+  else if (d.reset) { S.filters[d.reset] = emptyFilter(); show(view.list(d.reset, S.filters[d.reset], S.fold)); drawList(d.reset); }
   else if (d.edit) { S.draft = { ...S.listings.find((x) => x.id === d.edit) }; S.draft.hab = [...S.draft.hab]; go('#pridat'); }
   else if (d.del) removeListing(d.del);
+  else if ('fold' in d) {
+    S.fold = !S.fold;
+    b.setAttribute('aria-expanded', S.fold);
+    $('flt').classList.toggle('open', S.fold);
+  }
   else if ('undo' in d) { $('toast').innerHTML = ''; undo?.(); }
   else if ('clear' in d) {
     const old = S.draft;

@@ -37,21 +37,28 @@ export const message = (title, text, action = '') =>
   body(`<div class="empty"><h1 tabindex="-1">${esc(title)}</h1><p>${esc(text)}</p>${action}</div>`);
 export const loading = () => body('<p class="muted" role="status">Načítám…</p>');
 
-const fitBar = (x, S) => `<div class="fit"><span>Shoda ${fit(S.profile.hab, x.hab)} %</span><span class="bar"><i style="width:${fit(S.profile.hab, x.hab)}%"></i></span></div>`;
+const fitLabel = (x, S) => `Shoda ${fit(S.profile.hab, x.hab)} %`;
 const heart = (x, S) => `<button class="save" data-save="${x.id}" aria-pressed="${S.saved.includes(x.id)}" aria-label="Uložit: ${esc(x.title || x.name)}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S3 14.500 3 8.500A4.700 4.700 0 0 1 12 6a4.700 4.700 0 0 1 9 2.500C21 14.500 12 20 12 20z"/></svg></button>`;
 
 export const card = (x, S) => {
   const mine = x.owner_id === S.user?.id;
-  const foot = mine ? '<p class="small">Váš inzerát</p>' : fitBar(x, S);
+  const label = `<span class="fit">${mine ? 'Váš inzerát' : fitLabel(x, S)}</span>`;
+  const save = mine ? '' : heart(x, S);
   return isFlat(x)
-    ? `<article class="card">${room(x)}${mine ? '' : heart(x, S)}<div class="in"><p class="price">${kc(total(x))} <small>měsíčně s poplatky</small></p><h3><a href="${link(x)}">${esc(x.title)}</a></h3><p class="muted">Brno, ${esc(x.area)} · ${x.m2} m² · ${date(x.available_from)}</p>${foot}</div></article>`
-    : `<article class="card">${mine ? '' : heart(x, S)}<div class="in"><div class="who">${face(x.id)}<div><h3><a href="${link(x)}">${esc(x.name)}, ${x.age}</a></h3><p class="muted small">${esc(x.school)}</p></div></div>${x.description ? `<p>${esc(x.description)}</p>` : ''}<p class="muted">${esc(x.area)} · do ${kc(x.rent)} · ${date(x.available_from)}</p>${foot}</div></article>`;
+    ? `<article class="card"><div class="pic">${room(x)}${label}</div>${save}<div class="line"><h3><a href="${link(x)}">${esc(x.title)}</a></h3><b>${kc(total(x))}</b></div><p class="muted">${esc(x.area)} · ${x.m2} m² · ${date(x.available_from)}</p></article>`
+    : `<article class="card person">${save}<div class="who">${face(x.id)}<div><h3><a href="${link(x)}">${esc(x.name)}, ${x.age}</a></h3><p class="muted small">${esc(x.school)}</p></div></div>${x.description ? `<p>${esc(x.description)}</p>` : ''}<p class="muted">${esc(x.area)} · do ${kc(x.rent)} · ${date(x.available_from)}</p>${label}</article>`;
 };
 
-export const list = (kind, f) => {
+export const filterText = (kind, f) => [
+  f.area || 'Celé Brno', f.near && (kind === 'byty' ? `u ${f.near}` : f.near),
+  f.max && `${kind === 'byty' ? 'do' : 'od'} ${kc(f.max)}`, f.saved && 'jen uložené',
+].filter(Boolean).join(', ');
+
+export const list = (kind, f, open) => {
   const flat = kind === 'byty';
-  return `<section class="top"><div class="w"><h1 tabindex="-1">${flat ? 'Najdi pokoj a lidi k němu' : 'Najdi spolubydlící do bytu'}</h1><p>${flat ? 'Volné pokoje v Brně, seřazené podle toho, jak si budete rozumět.' : 'Lidé, kteří právě hledají bydlení. Máte volný pokoj? Napište jim, nebo přidejte inzerát.'}</p>
-<form class="filters" id="flt" data-k="${kind}"><label>Čtvrť<select id="q-area" name="area">${options(AREAS, f.area, 'Celé Brno')}</select></label>
+  return `<section class="top"><div class="w"><h1 tabindex="-1">${flat ? 'Pokoje v Brně' : 'Lidé, kteří hledají pokoj'}</h1><p>${flat ? 'Seřazené podle toho, jak si budete rozumět.' : 'Máte volný pokoj? Napište jim, nebo přidejte inzerát.'}</p>
+<button id="fold" type="button" data-fold aria-expanded="${Boolean(open)}" aria-controls="flt"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.500 16.500 4.500 4.500"/></svg><span id="fold-text">${filterText(kind, f)}</span></button>
+<form class="filters${open ? ' open' : ''}" id="flt" data-k="${kind}"><label>Čtvrť<select id="q-area" name="area">${options(AREAS, f.area, 'Celé Brno')}</select></label>
 <label>${flat ? 'Blízko školy' : 'Škola'}<select id="q-near" name="near">${options(SCHOOLS, f.near, 'Všechny')}</select></label>
 <label>${flat ? 'Nejvýš měsíčně' : 'Rozpočet aspoň'}<select id="q-max" name="max">${options(range(5000, 15000, 1000, kc), f.max, 'Nerozhoduje')}</select></label>
 <label>${flat ? 'Volné nejpozději' : 'Nastěhování do'}<input id="q-by" name="by" type="date" value="${esc(f.by)}"></label>
@@ -60,7 +67,7 @@ export const list = (kind, f) => {
 };
 
 export const results = (kind, rows, any, S) =>
-  `<div class="count"><span>Nalezeno: ${rows.length}</span><span>Shoda se počítá z <a href="#profil" style="color:var(--blue)">vašich návyků</a></span></div>` +
+  `<div class="count"><span>Nalezeno: ${rows.length}</span><span>Shoda podle <a href="#profil">vašich návyků</a></span></div>` +
   (rows.length ? `<div class="grid">${rows.map((x) => card(x, S)).join('')}</div>`
     : any ? `<div class="empty"><h2>Tady nic neodpovídá filtrům</h2><p>Zkuste jinou čtvrť nebo upravte částku.</p><button data-reset="${kind}">Zrušit filtry</button></div>`
       : `<div class="empty"><h2>${kind === 'byty' ? 'Zatím tu není žádný pokoj' : 'Zatím tu nikdo nehledá bydlení'}</h2><p>Přidejte první inzerát, zabere to minutu.</p><a class="btn main" href="#pridat">Přidat inzerát</a></div>`);
@@ -138,7 +145,7 @@ const QUICK = {
 };
 
 export const chat = (c) => body(`<a class="back" href="#${c.id ? 'zpravy' : (c.kind === 'byty' ? 'byt-' : 'clovek-') + c.listing_id}">Zpět</a><h1 tabindex="-1">${esc(c.partner)}</h1>
-<div class="chathead"><p>${c.listing_id ? `<a href="${c.kind === 'lide' ? '#clovek-' : '#byt-'}${c.listing_id}" style="color:var(--blue)">${esc(c.title)}</a>` : esc(c.title)}</p>
+<div class="chathead"><p>${c.listing_id ? `<a href="${c.kind === 'lide' ? '#clovek-' : '#byt-'}${c.listing_id}">${esc(c.title)}</a>` : esc(c.title)}</p>
 ${c.id ? `<button data-block="${c.partner_id}">${c.blocked ? 'Odblokovat' : 'Zablokovat'}</button>` : ''}</div>
 <div class="chat" id="messages" aria-live="polite">${messages(c)}</div>
 ${c.blocked ? '<p class="note" style="margin-top:20px">Tohoto člověka máte zablokovaného.</p>' : `<div class="acts" id="quick" style="margin-top:20px">${quick(c)}</div>
