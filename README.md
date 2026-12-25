@@ -18,9 +18,10 @@ a ověří pravidla přístupu. Existující databázi toho jména smaže.
 ## Před spuštěním pro veřejnost
 
 - Vypnout ukázkové inzeráty: smazat `VITE_SAMPLES` v `netlify.toml` (a případně `src/samples.js`).
-- Vlastní SMTP pro přihlašovací e-maily (vestavěné odesílání Supabase je jen na zkoušení).
-- Doplnit provozovatele a kontakt do stránky Soukromí a pravidla (`src/views.js`, funkce `rules`) a nechat ji zkontrolovat.
-- Určit, kdo čte tabulku `reports` s nahlášenými inzeráty.
-- Ověřit přiřazení škol ke čtvrtím v `src/constants.js`.
+- V Supabase vypnout Confirm email (Authentication > Sign In / Providers > Email), jinak nové účty čekají na e-mail, který cizím lidem nepřijde.
+- Později vlastní SMTP, bez něj nejde obnovit zapomenuté heslo.
 
-Zatím chybí fotky pokojů, místo nich se kreslí obrázek.
+## Správa
+
+Kdo je v tabulce `admins`, vidí v profilu odkaz Nahlášené inzeráty. Po třech nahlášeních se inzerát sám skryje.
+Fotky se před nahráním zmenší v prohlížeči a ukládají se do úložiště `fotky`. Inzerát bez fotky má kreslený obrázek.

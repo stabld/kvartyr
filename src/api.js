@@ -8,6 +8,11 @@ export const sb = configured ? createClient(url, key, { auth: { flowType: 'impli
 
 const MESSAGES = {
   too_many_listings: 'Můžeš mít nejvýš 10 inzerátů. Nejdřív nějaký smaž.',
+  'Invalid login credentials': 'E-mail nebo heslo nesedí.',
+  'already registered': 'Tenhle e-mail už účet má. Přihlas se.',
+  'should be different': 'Tohle heslo už máš nastavené.',
+  'not authorized': 'Na tuhle adresu teď odkaz poslat nejde.',
+  bad_photo: 'Tuhle fotku nejde načíst. Zkus jinou, nejlépe JPG nebo PNG.',
   'row-level security': 'Tohle teď nejde uložit. Zkus se odhlásit a znovu přihlásit.',
   rate: 'Příliš mnoho pokusů. Zkus to za chvíli.',
 };
@@ -23,7 +28,11 @@ const run = async (query) => {
   return data;
 };
 
-export const signIn = (email) =>
+export const signIn = (email, password) => run(sb.auth.signInWithPassword({ email, password }));
+// Bez přihlášení v odpovědi čeká účet na potvrzení e-mailu.
+export const signUp = async (email, password) => Boolean((await run(sb.auth.signUp({ email, password }))).session);
+export const setPassword = (password) => run(sb.auth.updateUser({ password }));
+export const sendLink = (email) =>
   run(sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } }));
 export const signOut = () => sb.auth.signOut();
 
@@ -32,6 +41,21 @@ export const getListings = () =>
 export const saveListing = ({ id, ...row }) =>
   run((id ? sb.from('listings').update(row).eq('id', id) : sb.from('listings').insert(row)).select().single());
 export const deleteListing = (id) => run(sb.from('listings').delete().eq('id', id));
+
+// Fotky jsou veřejné soubory ve složce pojmenované podle majitele.
+const bucket = () => sb.storage.from('fotky');
+export const uploadPhoto = async (user, blob) => {
+  const path = `${user}/${crypto.randomUUID()}.jpg`;
+  await run(bucket().upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }));
+  return path;
+};
+export const removePhotos = (paths) => run(bucket().remove(paths));
+export const listPhotos = async (user) =>
+  (await run(bucket().list(user, { limit: 100 }))).map((f) => ({ path: `${user}/${f.name}`, created_at: f.created_at }));
+
+export const isAdmin = () => run(sb.rpc('is_admin'));
+export const getReports = () => run(sb.from('reports').select('listing_id,reason').not('listing_id', 'is', null));
+export const clearReports = (listing) => run(sb.from('reports').delete().eq('listing_id', listing));
 
 export const getProfile = (id) => run(sb.from('profiles').select('*').eq('id', id).maybeSingle());
 export const saveProfile = (row) => run(sb.from('profiles').upsert(row).select().single());

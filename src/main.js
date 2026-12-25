@@ -1,6 +1,7 @@
 import * as api from './api.js';
 import * as view from './views.js';
 import { DEFAULT_HAB, NEAR, SCHOOLS, fit, socialName } from './constants.js';
+import { shrink } from './photo.js';
 import { SAMPLES } from './samples.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,9 +19,9 @@ const store = {
 const emptyFilter = () => ({ area: '', near: '', max: '', by: '', sort: 'fit', saved: false });
 const guestProfile = () => store.get('profile', { name: '', school: '', hab: [...DEFAULT_HAB] });
 const S = {
-  user: null, listings: [], profile: guestProfile(), saved: store.get('saved', []),
+  user: null, admin: false, listings: [], profile: guestProfile(), saved: store.get('saved', []),
   filters: { byty: emptyFilter(), lide: emptyFilter() },
-  contact: { instagram: '', facebook: '' }, draft: store.get('draft', null), sentTo: null, fold: false,
+  contact: { instagram: '', facebook: '' }, draft: store.get('draft', null), sentTo: null, signup: false, fold: false,
 };
 
 // Obrazovka -------------------------------------------------------------------
@@ -28,6 +29,8 @@ const S = {
 let turn = 0; // Pomalá odpověď serveru nesmí překreslit stránku, ze které už člověk odešel.
 const show = (html, focus = true) => {
   app.innerHTML = html;
+  const title = app.querySelector('h1')?.textContent;
+  document.title = title && location.hash.length > 1 && location.hash !== '#byty' ? `${title} · Kvartýr` : 'Kvartýr, studentské spolubydlení v Brně';
   if (focus) { scrollTo(0, 0); app.querySelector('h1')?.focus({ preventScroll: true }); }
 };
 const go = (hash) => (location.hash === hash ? route() : (location.hash = hash));
@@ -47,7 +50,7 @@ const attempt = async (work) => {
 const needLogin = () => {
   if (S.user) return false;
   store.set('next', location.hash);
-  show(view.login(S.sentTo));
+  show(view.login(S.sentTo, S.signup));
   return true;
 };
 
@@ -74,7 +77,7 @@ function drawList(kind) {
 
 const newDraft = () => ({
   kind: 'byty', area: 'Veveří', title: '', rent: 6000, fees: 1500, dep: 12000, m2: 14, mates: 2,
-  available_from: view.today(), description: '', name: S.profile.name, age: 21,
+  available_from: view.today(), description: '', photos: [], name: S.profile.name, age: 21,
   school: S.profile.school || SCHOOLS[0], hab: [...S.profile.hab],
 });
 
@@ -102,9 +105,15 @@ async function route() {
       return drawList(hash);
     }
     if (hash === 'pridat') { if (needLogin()) return; S.draft = { ...S.contact, ...(S.draft ?? newDraft()) }; return show(view.listingForm(S.draft)); }
+    if (hash === 'sprava' && S.admin) {
+      show(view.loading(), false);
+      const reports = await api.getReports();
+      if (mine === turn) show(view.admin(reports, S.listings));
+      return;
+    }
     if (hash === 'profil') return show(view.profile(S));
     if (hash === 'smazat-ucet' && S.user) return show(view.confirmDelete());
-    if (hash === 'prihlaseni') return S.user ? go('#profil') : show(view.login(S.sentTo));
+    if (hash === 'prihlaseni') return S.user ? go('#profil') : show(view.login(S.sentTo, S.signup));
     if (hash === 'soukromi') return show(view.rules());
     go('#byty');
   } catch (e) {
@@ -151,6 +160,35 @@ async function saveContact(values, publishing = false) {
   return Boolean(saved);
 }
 
+let uploading = false;
+async function addPhotos(files) {
+  const d = S.draft;
+  const free = 5 - (d.photos ?? []).length;
+  if (files.length > free) toast('Fotek může být nejvýš pět.');
+  uploading = true;
+  for (const file of files.slice(0, free)) {
+    drawPhotos();
+    const path = await attempt(async () => api.uploadPhoto(S.user.id, await shrink(file)));
+    if (path) d.photos = [...(d.photos ?? []), path];
+    if (S.draft === d) store.set('draft', d);
+  }
+  uploading = false;
+  drawPhotos();
+}
+const drawPhotos = () => { if ($('photos')) $('photos').innerHTML = view.photos(S.draft.photos ?? [], uploading); };
+
+// Smaže soubory, které už žádný inzerát ani rozepsaný formulář nepoužívá.
+async function dropPhotos(paths) {
+  const used = new Set([...S.listings, S.draft ?? {}].flatMap((x) => x.photos ?? []));
+  const unused = paths.filter((p) => !used.has(p));
+  if (unused.length) await api.removePhotos(unused).catch((e) => console.warn(e));
+}
+// Úklid po nedokončených formulářích. Den stará fotka už nemůže být právě rozepsaná jinde.
+async function tidyPhotos() {
+  const files = await api.listPhotos(S.user.id);
+  await dropPhotos(files.filter((f) => Date.now() - new Date(f.created_at) > 864e5).map((f) => f.path));
+}
+
 async function publish() {
   const d = S.draft;
   const flat = d.kind === 'byty';
@@ -158,14 +196,18 @@ async function publish() {
     id: d.id, kind: d.kind, area: d.area, rent: +d.rent, available_from: d.available_from,
     description: d.description.trim(), name: d.name.trim(), hab: d.hab,
     fees: flat ? +d.fees : 0, dep: flat ? +d.dep : 0, m2: flat ? +d.m2 : null, mates: flat ? +d.mates : null,
+    photos: flat ? d.photos ?? [] : [],
     title: flat ? d.title.trim() || `Volný pokoj, ${d.area}` : '',
     age: flat ? null : +d.age, school: flat ? '' : d.school,
   };
   if (!row.name) return toast('Vyplň jméno.');
+  if (uploading) return toast('Počkej, až se fotky nahrají.');
+  const before = S.listings.find((x) => x.id === d.id)?.photos ?? [];
   if (!(await saveContact(d, true))) return;
   const saved = await attempt(() => api.saveListing(row));
   if (!saved) return;
   S.listings = [saved, ...S.listings.filter((x) => x.id !== saved.id)];
+  dropPhotos(before);
   S.draft = null;
   store.set('draft', null);
   if (!S.profile.name) { [S.profile.name] = view.people(row); flushProfile(); }
@@ -178,6 +220,7 @@ async function removeListing(id) {
   if ((await attempt(async () => { await api.deleteListing(id); return true; })) === undefined) return;
   S.listings = S.listings.filter((x) => x.id !== id);
   go(`#${listing.kind}`);
+  setTimeout(() => dropPhotos(listing.photos ?? []), 8000); // Až nejde vrátit.
   toast('Inzerát je smazaný.', async () => {
     const { created_at, expires_at, owner_id, ...row } = listing;
     const { id: _, ...fresh } = row;
@@ -194,6 +237,25 @@ document.addEventListener('click', async (e) => {
   else if (d.reset) { S.filters[d.reset] = emptyFilter(); show(view.list(d.reset, S.filters[d.reset], S.fold)); drawList(d.reset); }
   else if (d.edit) { S.draft = { ...S.listings.find((x) => x.id === d.edit) }; S.draft.hab = [...S.draft.hab]; go('#pridat'); }
   else if (d.del) removeListing(d.del);
+  else if (d.share) {
+    const listing = S.listings.find((x) => x.id === d.share);
+    const url = location.origin + location.pathname + view.link(listing);
+    if (navigator.share) navigator.share({ title: listing.title || listing.name, url }).catch(() => {});
+    else if (await attempt(async () => { await navigator.clipboard.writeText(url); return true; })) toast('Odkaz je zkopírovaný.');
+  }
+  else if (d.unphoto) { S.draft.photos = S.draft.photos.filter((p) => p !== d.unphoto); store.set('draft', S.draft); drawPhotos(); }
+  else if (d.cover) { S.draft.photos = [d.cover, ...S.draft.photos.filter((p) => p !== d.cover)]; store.set('draft', S.draft); drawPhotos(); }
+  else if (d.keep) { if (await attempt(async () => { await api.clearReports(d.keep); return true; })) { toast('Inzerát zůstává.'); route(); } }
+  else if (d.ban) {
+    if (!('sure' in d)) { d.sure = ''; b.textContent = 'Opravdu smazat'; return; }
+    const listing = S.listings.find((x) => x.id === d.ban);
+    if (await attempt(async () => { await api.deleteListing(d.ban); return true; })) {
+      S.listings = S.listings.filter((x) => x.id !== d.ban);
+      dropPhotos(listing?.photos ?? []);
+      toast('Inzerát je smazaný.');
+      route();
+    }
+  }
   else if ('fold' in d) {
     S.fold = !S.fold;
     b.setAttribute('aria-expanded', S.fold);
@@ -215,15 +277,31 @@ document.addEventListener('click', async (e) => {
   else if ('signout' in d) { if (profileTimer) await flushProfile(); await api.signOut(); }
   else if ('deleteAccount' in d) go('#smazat-ucet');
   else if ('deleteAccountYes' in d) {
-    if (await attempt(async () => { await api.deleteAccount(); return true; })) { await api.signOut(); toast('Účet je smazaný.'); }
+    if (await attempt(async () => {
+      const files = await api.listPhotos(S.user.id);
+      if (files.length) await api.removePhotos(files.map((f) => f.path));
+      await api.deleteAccount(); return true; })) { await api.signOut(); toast('Účet je smazaný.'); }
   }
   else if ('login' in d) { store.set('next', location.hash); go('#prihlaseni'); }
+  else if ('mode' in d) {
+    const email = $('l-email').value;
+    S.signup = !S.signup;
+    show(view.login(null, S.signup));
+    $('l-email').value = email;
+  }
+  else if ('link' in d) {
+    const field = $('l-email');
+    if (!field.reportValidity()) return;
+    const email = field.value.trim();
+    if (await attempt(async () => { await api.sendLink(email); return true; })) { S.sentTo = email; show(view.login(email)); }
+  }
   else if ('again' in d) { S.sentTo = null; route(); }
   else if ('retry' in d) load();
 });
 
 document.addEventListener('input', (e) => {
   const t = e.target;
+  if (t.type === 'file') return;
   const form = t.form?.id;
   const value = t.type === 'checkbox' ? t.checked : t.value;
   if (form === 'flt') { const k = t.form.dataset.k; S.filters[k][t.name] = value; drawList(k); }
@@ -246,6 +324,7 @@ document.addEventListener('input', (e) => {
 // Kontakt v profilu se ukládá až po dopsání, rozepsané jméno by nedávalo smysl.
 document.addEventListener('change', async (e) => {
   const t = e.target;
+  if (t.id === 'photo-input') { const files = [...t.files]; t.value = ''; if (files.length) addPhotos(files); return; }
   if (t.form?.id !== 'prof' || !(t.name in S.contact)) return;
   if (await saveContact({ instagram: t.form.instagram.value, facebook: t.form.facebook.value })) {
     t.form.instagram.value = S.contact.instagram;
@@ -263,8 +342,10 @@ document.addEventListener('submit', async (e) => {
   if (form.id === 'add') await publish();
   if (form.id === 'login') {
     const email = form.email.value.trim();
-    if (await attempt(async () => { await api.signIn(email); return true; })) { S.sentTo = email; show(view.login(email)); }
+    const inside = await attempt(async () => (S.signup ? api.signUp(email, form.password.value) : (await api.signIn(email, form.password.value), true)));
+    if (inside === false) { S.sentTo = email; show(view.login(email)); }
   }
+  if (form.id === 'pass' && await attempt(async () => { await api.setPassword(form.password.value); return true; })) { form.reset(); toast('Heslo je uložené.'); }
   if (button) button.disabled = false;
 });
 
@@ -273,7 +354,8 @@ document.addEventListener('submit', async (e) => {
 // Nový účet převezme návyky a uložené nabídky z doby před přihlášením.
 async function loadUser() {
   const id = S.user.id;
-  const [profile, saved, contact] = await Promise.all([api.getProfile(id), api.getSaved(), api.getContact(id)]);
+  const [profile, saved, contact, admin] = await Promise.all([api.getProfile(id), api.getSaved(), api.getContact(id), api.isAdmin()]);
+  S.admin = admin;
   S.contact = contact ?? { instagram: '', facebook: '' };
   S.profile = profile ?? (await api.saveProfile({ id, ...guestProfile() }));
   const kept = store.get('saved', []);
@@ -290,7 +372,7 @@ async function load() {
   try {
     S.listings = [...(await api.getListings()), ...samples];
     if (S.user) await loadUser();
-    else { S.contact = { instagram: '', facebook: '' }; S.profile = guestProfile(); S.saved = store.get('saved', []); }
+    else { S.admin = false; S.contact = { instagram: '', facebook: '' }; S.profile = guestProfile(); S.saved = store.get('saved', []); }
   } catch (e) {
     console.error(e);
     return show(view.message('Nepodařilo se načíst', api.explain(e), '<button class="main" data-retry>Zkusit znovu</button>'));
@@ -298,6 +380,7 @@ async function load() {
   const next = S.user && store.get('next', null);
   if (next) { store.set('next', null); if (location.hash !== next) { location.hash = next; return; } }
   await route();
+  if (S.user) tidyPhotos().catch((e) => console.warn(e));
 }
 
 if (!api.configured) {

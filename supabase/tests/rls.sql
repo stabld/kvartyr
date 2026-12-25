@@ -37,8 +37,14 @@ update listings set rent = 1 where id = :'flat';
 delete from listings where id = :'flat';
 select pg_temp.ok(rent = 6000, 'cizí inzerát nejde upravit ani smazat') from listings where id = :'flat';
 select pg_temp.ok(count(*) = 1, 'cizí profil není vidět') from profiles;
-select pg_temp.fails($$select * from reports$$, 'čtení nahlášení');
 insert into reports (listing_id, reason) values (:'flat', 'podvod');
+select pg_temp.ok(count(*) = 0, 'čtení nahlášení') from reports;
+select pg_temp.fails('select * from admins', 'seznam správců');
+insert into storage.objects (bucket_id, name) values ('fotky', :'b' || '/11111111-1111-1111-1111-111111111111.jpg');
+select pg_temp.fails($$insert into storage.objects (bucket_id, name) values ('fotky', '00000000-0000-0000-0000-00000000000a/11111111-1111-1111-1111-111111111111.jpg')$$, 'fotka do cizí složky');
+select pg_temp.fails($$insert into storage.objects (bucket_id, name) values ('fotky', '00000000-0000-0000-0000-00000000000b/x.html')$$, 'jiný soubor než fotka');
+select pg_temp.fails($$update listings set photos = '{00000000-0000-0000-0000-00000000000a/11111111-1111-1111-1111-111111111111.jpg}'$$, 'cizí fotka v inzerátu');
+update listings set photos = array[:'b' || '/11111111-1111-1111-1111-111111111111.jpg'];
 insert into saved (listing_id) values (:'flat');
 
 select pg_temp.login(:'a');
@@ -69,6 +75,23 @@ select pg_temp.ok(count(*) = 1 and min(kind) = 'byty', 'nepřihlášený vidí j
 select pg_temp.fails('select * from profiles', 'nepřihlášený nevidí profily');
 select pg_temp.fails('select * from contacts', 'nepřihlášený nevidí kontakty');
 select pg_temp.fails('select delete_account()', 'nepřihlášený nemaže účet');
+
+-- Tři nahlášení inzerát skryjí, správce ho vrátí nebo smaže.
+reset role;
+insert into reports (reporter_id, listing_id, reason) values (:'c', :'flat', 'podvod'), (null, :'flat', 'podvod');
+set role anon; select pg_temp.ok(count(*) = 0, 'třikrát nahlášený inzerát se skryje') from listings;
+reset role; set role authenticated; select pg_temp.login(:'c');
+select pg_temp.ok(count(*) = 0, 'skrytý i přihlášeným') from listings where id = :'flat';
+select pg_temp.ok(count(*) = 0, 'cizí fotky nejde vypsat') from storage.objects;
+reset role; insert into admins values (:'c'); set role authenticated;
+select pg_temp.ok(count(*) = 1, 'správce skrytý inzerát vidí') from listings where id = :'flat';
+select pg_temp.ok(count(*) = 3, 'správce čte nahlášení') from reports;
+delete from reports;
+delete from storage.objects;
+reset role; delete from admins;
+select pg_temp.ok(count(*) = 0, 'správce smaže fotky') from storage.objects;
+set role anon; select pg_temp.login(null);
+select pg_temp.ok(count(*) = 1, 'po posouzení je inzerát zpět') from listings;
 
 reset role; alter table listings disable trigger listing_guard;
 update listings set expires_at = now() - interval '1 day' where id = :'flat';

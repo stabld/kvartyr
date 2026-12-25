@@ -1,14 +1,14 @@
-export const SCHOOLS = ['MU', 'VUT', 'MENDELU', 'JAMU', 'UNOB'];
+export const SCHOOLS = ['MU', 'VUT', 'MENDELU', 'VETUNI', 'JAMU', 'UNOB'];
 export const NO_SCHOOL = 'Jiná nebo nestuduji';
 
-// Orientační přiřazení škol ke čtvrtím podle sídel fakult.
+// Orientační přiřazení škol ke čtvrtím podle adres fakult (portal.studyin.cz, 2026-12).
 export const NEAR = {
   'Střed': ['MU', 'JAMU', 'VUT'],
   'Staré Brno': ['MU', 'VUT'],
   'Veveří': ['MU', 'VUT', 'UNOB'],
-  'Ponava': ['MU', 'VUT'],
-  'Královo Pole': ['VUT', 'MU'],
-  'Žabovřesky': ['VUT', 'MU'],
+  'Ponava': ['MU', 'VUT', 'VETUNI'],
+  'Královo Pole': ['VUT', 'VETUNI', 'MU'],
+  'Žabovřesky': ['VUT', 'VETUNI', 'MU'],
   'Černá Pole': ['MENDELU', 'MU'],
   'Husovice': ['MENDELU'],
   'Lesná': ['MENDELU'],
