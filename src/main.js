@@ -1,6 +1,6 @@
 import * as api from './api.js';
 import * as view from './views.js';
-import { DEFAULT_HAB, NEAR, SCHOOLS, fit, socialName } from './constants.js';
+import { DEFAULT_HAB, NEAR, fit, socialName } from './constants.js';
 import { shrink } from './photo.js';
 import { SAMPLES } from './samples.js';
 
@@ -86,8 +86,8 @@ function drawList(kind) {
 
 const newDraft = () => ({
   kind: 'byty', area: 'Veveří', title: '', rent: 6000, fees: 1500, dep: 12000, m2: 14, mates: 2,
-  available_from: view.today(), description: '', photos: [], name: S.profile.name, age: 21,
-  school: S.profile.school || SCHOOLS[0], hab: [...S.profile.hab],
+  available_from: view.today(), description: '', photos: [], name: S.profile.name, age: '',
+  school: S.profile.school, hab: [...S.profile.hab],
 });
 
 async function route() {
@@ -284,7 +284,7 @@ async function publish() {
     fees: flat ? +d.fees : 0, dep: flat ? +d.dep : 0, m2: flat ? +d.m2 : null, mates: flat ? +d.mates : null,
     photos: flat ? d.photos ?? [] : [],
     title: flat ? d.title.trim() || `Volný pokoj, ${d.area}` : '',
-    age: flat ? null : +d.age, school: flat ? '' : d.school,
+    age: +d.age, school: d.school,
   };
   if (!row.name) return toast('Vyplň jméno.');
   if (uploading) return toast('Počkej, až se fotky nahrají.');
