@@ -16,18 +16,20 @@ const store = {
   set: (k, v) => { try { v == null ? localStorage.removeItem(`kvartyr.${k}`) : localStorage.setItem(`kvartyr.${k}`, JSON.stringify(v)); } catch { /* soukromé okno */ } },
 };
 
-const emptyFilter = () => ({ area: '', near: '', max: '', by: '', sort: 'fit', saved: false });
+const emptyFilter = () => ({ area: '', near: '', max: '', by: '', sort: 'fit' });
 const guestProfile = () => store.get('profile', { name: '', school: '', hab: [...DEFAULT_HAB] });
 const S = {
   user: null, admin: false, listings: [], profile: guestProfile(), saved: store.get('saved', []),
   filters: { byty: emptyFilter(), lide: emptyFilter() },
   contact: { instagram: '', facebook: '' }, draft: store.get('draft', null), sentTo: null, signup: false, fold: false,
+  view: store.get('view', 'seznam'), skipped: store.get('skipped', []), last: null, intro: { step: 0, kind: 'byty' },
 };
 
 // Obrazovka -------------------------------------------------------------------
 
 let turn = 0; // Pomalá odpověď serveru nesmí překreslit stránku, ze které už člověk odešel.
 const show = (html, focus = true) => {
+  app.classList.remove('swiping');
   app.innerHTML = html;
   const title = app.querySelector('h1')?.textContent;
   document.title = title && location.hash.length > 1 && location.hash !== '#byty' ? `${title} · Kvartýr` : 'Kvartýr, studentské spolubydlení v Brně';
@@ -62,8 +64,7 @@ function drawList(kind) {
     (!f.area || x.area === f.area) &&
     (!f.near || (flat ? NEAR[x.area]?.includes(f.near) : x.school === f.near)) &&
     (!f.max || (flat ? view.total(x) <= +f.max : x.rent >= +f.max)) &&
-    (!f.by || x.available_from <= f.by) &&
-    (!f.saved || S.saved.includes(x.id)));
+    (!f.by || x.available_from <= f.by));
   const mine = (x) => Number(x.owner_id === S.user?.id);
   const score = (x) => fit(S.profile.hab, x.hab);
   rows.sort({
@@ -72,7 +73,15 @@ function drawList(kind) {
     date: (a, b) => a.available_from.localeCompare(b.available_from),
   }[f.sort]);
   $('fold-text').textContent = view.filterText(kind, f);
-  $('list').innerHTML = view.results(kind, rows, all.length > 0, S);
+  const saved = all.filter((x) => S.saved.includes(x.id));
+  app.classList.toggle('swiping', S.view === 'karty');
+  $('fold').hidden = $('flt').hidden = S.view === 'ulozene';
+  if (S.view === 'ulozene') $('list').innerHTML = view.savedList(kind, saved, S);
+  else if (S.view === 'karty') {
+    const fresh = rows.filter((x) => !mine(x) && !S.saved.includes(x.id));
+    const deck = fresh.filter((x) => !S.skipped.includes(x.id));
+    $('list').innerHTML = view.deck(kind, deck, S, { saved: saved.length, skipped: fresh.length - deck.length, any: rows.length > 0 });
+  } else $('list').innerHTML = view.results(kind, rows, all.length > 0, S, saved.length);
 }
 
 const newDraft = () => ({
@@ -114,6 +123,7 @@ async function route() {
     if (hash === 'profil') return show(view.profile(S));
     if (hash === 'smazat-ucet' && S.user) return show(view.confirmDelete());
     if (hash === 'prihlaseni') return S.user ? go('#profil') : show(view.login(S.sentTo, S.signup));
+    if (hash === 'uvod') return show(view.intro(S.intro.step, S));
     if (hash === 'soukromi') return show(view.rules());
     go('#byty');
   } catch (e) {
@@ -132,18 +142,94 @@ const flushProfile = () => {
   store.set('profile', S.profile);
 };
 
+// Swipování: doprava uložit, doleva přeskočit.
+const setView = (name) => { S.view = name; store.set('view', name); };
+const setSkipped = (ids) => { S.skipped = ids.slice(-500); store.set('skipped', S.skipped); };
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+function decide(like) {
+  const el = document.querySelector('.swipe.front');
+  if (!el || el.dataset.gone) return;
+  el.dataset.gone = '1';
+  const { id } = el.dataset;
+  const kind = $('flt').dataset.k;
+  S.last = { id, like };
+  if (like) toggleSaved(id); else setSkipped([...S.skipped, id]);
+  el.classList.add('out', like ? 'like' : 'skip');
+  el.style.transform = `translate(${like ? 130 : -130}%, 20px) rotate(${like ? 18 : -18}deg)`;
+  setTimeout(() => { if ($('flt')?.dataset.k === kind && S.view === 'karty') drawList(kind); }, calm.matches ? 0 : 260);
+}
+function undoDecision() {
+  if (!S.last) return;
+  const { id, like } = S.last;
+  S.last = null;
+  if (like) { if (S.saved.includes(id)) toggleSaved(id); } else setSkipped(S.skipped.filter((x) => x !== id));
+  if ($('flt')) drawList($('flt').dataset.k);
+}
+
+let drag = null;
+document.addEventListener('pointerdown', (e) => {
+  const el = e.target.closest?.('.swipe.front');
+  if (el && !el.dataset.gone && e.isPrimary && e.button === 0) drag = { el, x: e.clientX, y: e.clientY, at: e.timeStamp, dx: 0, on: false };
+});
+document.addEventListener('pointermove', (e) => {
+  if (!drag || !e.isPrimary) return;
+  drag.dx = e.clientX - drag.x;
+  if (!drag.on) {
+    if (Math.abs(drag.dx) < 8 || Math.abs(drag.dx) < Math.abs(e.clientY - drag.y)) return;
+    drag.on = true;
+    drag.el.classList.add('held');
+  }
+  const pull = Math.max(-1, Math.min(1, drag.dx / 110));
+  drag.el.style.transform = `translateX(${drag.dx}px) rotate(${drag.dx / 18}deg)`;
+  drag.el.style.setProperty('--yes', Math.max(0, pull));
+  drag.el.style.setProperty('--nope', Math.max(0, -pull));
+});
+const drop = (e) => {
+  if (!drag) return;
+  const { el, dx, on, at } = drag;
+  drag = null;
+  if (!on) return;
+  // Kliknutí po tažení by otevřelo detail.
+  addEventListener('click', (c) => { if (el.contains(c.target)) { c.preventDefault(); c.stopPropagation(); } }, { capture: true, once: true });
+  el.classList.remove('held');
+  const fast = Math.abs(dx) > 40 && Math.abs(dx) / Math.max(1, e.timeStamp - at) > 0.6;
+  if (e.type === 'pointerup' && (Math.abs(dx) > 100 || fast)) return decide(dx > 0);
+  el.style.transform = '';
+  el.style.setProperty('--yes', 0);
+  el.style.setProperty('--nope', 0);
+};
+document.addEventListener('pointerup', drop);
+document.addEventListener('pointercancel', drop);
+document.addEventListener('keydown', (e) => {
+  if (!document.querySelector('.swipe.front') || e.target.closest('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'ArrowRight') decide(true);
+  if (e.key === 'ArrowLeft') decide(false);
+});
+
+function introMove(where) {
+  const i = S.intro;
+  if (where === 'byty' || where === 'lide') { i.kind = where; i.step = 1; } else if (where === 'back') i.step -= 1;
+  else {
+    store.set('intro', true);
+    if (where === 'start') setView('karty');
+    i.step = 0;
+    return go(`#${i.kind}`);
+  }
+  show(view.intro(i.step, S));
+}
+
 async function toggleSaved(id, button) {
   const on = !S.saved.includes(id);
   const apply = (value) => {
     S.saved = value ? [...S.saved, id] : S.saved.filter((x) => x !== id);
-    button.setAttribute('aria-pressed', value);
-    if ('text' in button.dataset) button.textContent = value ? 'Uloženo' : 'Uložit na později';
+    button?.setAttribute('aria-pressed', value);
+    if (button && 'text' in button.dataset) button.textContent = value ? 'Uloženo' : 'Uložit na později';
     // Ukázky nejsou v databázi, pamatuje si je jen prohlížeč.
     store.set('saved', S.user ? S.saved.filter(isSample) : S.saved);
   };
   apply(on);
   const kind = $('flt')?.dataset.k;
-  if (kind && S.filters[kind].saved) drawList(kind);
+  if (kind && S.view === 'ulozene') drawList(kind);
   if (S.user && !isSample(id) && (await attempt(async () => { await (on ? api.addSaved([id]) : api.removeSaved(id)); return true; })) === undefined) apply(!on);
 }
 
@@ -237,6 +323,13 @@ document.addEventListener('click', async (e) => {
   else if (d.reset) { S.filters[d.reset] = emptyFilter(); show(view.list(d.reset, S.filters[d.reset], S.fold)); drawList(d.reset); }
   else if (d.edit) { S.draft = { ...S.listings.find((x) => x.id === d.edit) }; S.draft.hab = [...S.draft.hab]; go('#pridat'); }
   else if (d.del) removeListing(d.del);
+  else if (d.view) { setView(d.view); const k = $('flt').dataset.k; drawList(k); document.querySelector(`[data-view="${d.view}"]`)?.focus(); }
+  else if ('like' in d) decide(true);
+  else if ('skip' in d) decide(false);
+  else if ('back' in d) undoDecision();
+  else if ('againDeck' in d) { setSkipped([]); S.last = null; drawList($('flt').dataset.k); }
+  else if (d.intro) introMove(d.intro);
+  else if (d.answer) { S.profile.hab[S.intro.step - 1] = +d.answer; flushProfile(); S.intro.step += 1; show(view.intro(S.intro.step, S)); }
   else if (d.share) {
     const listing = S.listings.find((x) => x.id === d.share);
     const url = location.origin + location.pathname + view.link(listing);
@@ -379,6 +472,7 @@ async function load() {
   }
   const next = S.user && store.get('next', null);
   if (next) { store.set('next', null); if (location.hash !== next) { location.hash = next; return; } }
+  if (!location.hash.slice(1) && !store.get('intro', false)) { history.replaceState(null, '', '#uvod'); S.intro.step = 0; }
   await route();
   if (S.user) tidyPhotos().catch((e) => console.warn(e));
 }

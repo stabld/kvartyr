@@ -29,6 +29,8 @@ export const HABITS = [
   ['Kouření', 20, ['Nekuřácky', 'Jen na balkoně', 'Kouření nevadí']],
   ['Zvířata', 15, ['Bez zvířat', 'Zvíře nevadí', 'Se zvířetem']],
 ];
+// Otázky v úvodu, ve stejném pořadí jako HABITS.
+export const QUESTIONS = ['Jak to máš s úklidem?', 'Jaký máš režim?', 'Jak často chceš návštěvy?', 'Co kouření v bytě?', 'A co zvířata?'];
 export const DEFAULT_HAB = [1, 1, 1, 0, 1];
 
 export const REASONS = [['podvod', 'Vypadá to na podvod'], ['nevhodne', 'Nevhodný obsah'], ['neaktualni', 'Už neplatí']];

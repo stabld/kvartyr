@@ -1,5 +1,5 @@
 // Šablony obrazovek. Vše, co napsali lidé, musí projít esc().
-import { AREAS, HABITS, NO_SCHOOL, REASONS, SCHOOLS, fit, socialLink } from './constants.js';
+import { AREAS, HABITS, NO_SCHOOL, QUESTIONS, REASONS, SCHOOLS, fit, socialLink } from './constants.js';
 import { face, room } from './drawings.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -64,7 +64,7 @@ export const card = (x, S) => {
 
 export const filterText = (kind, f) => [
   f.area || 'Celé Brno', f.near && (kind === 'byty' ? `u ${f.near}` : f.near),
-  f.max && `${kind === 'byty' ? 'do' : 'od'} ${kc(f.max)}`, f.saved && 'jen uložené',
+  f.max && `${kind === 'byty' ? 'do' : 'od'} ${kc(f.max)}`,
 ].filter(Boolean).join(', ');
 
 export const list = (kind, f, open) => {
@@ -75,11 +75,52 @@ export const list = (kind, f, open) => {
 <label>${flat ? 'Blízko školy' : 'Škola'}<select id="q-near" name="near">${options(SCHOOLS, f.near, 'Všechny')}</select></label>
 <label>${flat ? 'Nejvýš měsíčně' : 'Rozpočet aspoň'}<select id="q-max" name="max">${options(range(5000, 15000, 1000, kc), f.max, 'Nerozhoduje')}</select></label>
 <label>${flat ? 'Volné nejpozději' : 'Nastěhování do'}<input id="q-by" name="by" type="date" value="${esc(f.by)}"></label>
-<label>Řadit podle<select id="q-sort" name="sort">${options([['fit', 'Shody'], ['price', flat ? 'Ceny' : 'Rozpočtu'], ['date', 'Data nastěhování']], f.sort)}</select></label>
-<label class="chk"><input id="q-saved" name="saved" type="checkbox"${f.saved ? ' checked' : ''}>Jen uložené</label></form></div></section><div class="w body" id="list"></div>`;
+<label>Řadit podle<select id="q-sort" name="sort">${options([['fit', 'Shody'], ['price', flat ? 'Ceny' : 'Rozpočtu'], ['date', 'Data nastěhování']], f.sort)}</select></label></form></div></section><div class="w body" id="list"></div>`;
 };
 
-export const results = (kind, rows, any, S) =>
+const modes = (S, saved) => `<div class="seg modes" role="group" aria-label="Zobrazení">${[['karty', 'Swipovat'], ['seznam', 'Seznam'], ['ulozene', `Uložené${saved ? ` ${saved}` : ''}`]].map(([k, t]) => `<button type="button" data-view="${k}" aria-pressed="${S.view === k}">${t}</button>`).join('')}</div>`;
+export const savedList = (kind, rows, S) => modes(S, rows.length) + (rows.length
+  ? `<div class="grid">${rows.map((x) => card(x, S)).join('')}</div>`
+  : `<div class="empty"><h2>Zatím nemáš nic uložené</h2><p>Ulož si, co se ti líbí, a najdeš to tady.</p><button class="main" data-view="karty">Začít swipovat</button></div>`);
+
+// Karta na swipování. Další v pořadí je vidět pod ní.
+const swipeCard = (x, S, front) => {
+  const flat = isFlat(x);
+  const same = HABITS.filter((h, i) => x.hab[i] === S.profile.hab[i]).map((h) => h[0]);
+  return `<article class="swipe${front ? ' front' : ''}" data-id="${x.id}"${front ? '' : ' aria-hidden="true" inert'}>
+<div class="shot">${!flat ? face(x.id) : x.photos?.length ? img(x.photos[0], `Fotka: ${x.title}`) : room(x)}<span class="stamp yes" aria-hidden="true">Uložit</span><span class="stamp nope" aria-hidden="true">Přeskočit</span></div>
+<div class="info"><div class="who">${flat ? faces(x) : ''}<div><h2><a href="${link(x)}" draggable="false">${esc(flat ? group(x) : `${x.name}, ${x.age}`)}</a></h2><span class="fit">${fitLabel(x, S)}</span>${x.sample ? ' <span class="tag">Ukázka</span>' : ''}</div><b class="cost">${flat ? kc(total(x)) : `do ${kc(x.rent)}`}</b></div>
+<p class="name">${esc(flat ? x.title : x.description || x.school)}</p><p class="muted small">${esc(x.area)} · ${flat ? `${x.m2} m²` : esc(x.school)} · ${date(x.available_from)}</p>
+${same.length ? `<p class="small">Shodnete se: ${same.join(', ').toLowerCase()}</p>` : ''}</div></article>`;
+};
+export const deck = (kind, rows, S, { saved, skipped, any }) => modes(S, saved) + (rows.length
+  ? `<div class="deck" aria-live="polite">${rows.slice(0, 2).map((x, i) => swipeCard(x, S, i === 0)).reverse().join('')}</div>
+<div class="moves"><button type="button" data-skip aria-label="Přeskočit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><button type="button" data-back aria-label="Vrátit poslední"${S.last ? '' : ' disabled'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button type="button" class="main" data-like aria-label="Uložit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S3 14.500 3 8.500A4.700 4.700 0 0 1 12 6a4.700 4.700 0 0 1 9 2.500C21 14.500 12 20 12 20z"/></svg></button></div>
+<p class="note mid">Doprava uložíš, doleva přeskočíš. Klepnutím otevřeš celý inzerát.</p>`
+  : `<div class="empty"><h2>${any ? 'To je všechno' : 'Tady nic není'}</h2><p>${saved ? `Uložené máš ${saved}. Vyber si a ozvi se.` : skipped ? 'Nic se ti nelíbilo? Můžeš je projít ještě jednou.' : any ? 'Všechno odpovídající už znáš.' : 'Zkus jiné filtry, nebo přidej inzerát.'}</p><div class="acts mid">${saved ? '<button class="main" data-view="ulozene">Ukázat uložené</button>' : ''}${skipped ? '<button data-again-deck>Projít přeskočené</button>' : ''}${S.last ? '<button data-back>Vrátit poslední</button>' : ''}<button data-reset="${kind}">Zrušit filtry</button></div></div>`);
+
+// Úvod: kdo jsi, pět návyků, ukázka gesta.
+export const intro = (step, S) => {
+  const steps = HABITS.length + 2;
+  const bar = `<div class="bar" role="progressbar" aria-label="Postup úvodem" aria-valuemin="1" aria-valuemax="${steps}" aria-valuenow="${step + 1}"><i style="width:${Math.round(((step + 1) / steps) * 100)}%"></i></div>`;
+  const back = '<button type="button" data-intro="back">Zpět</button>';
+  if (step === 0) {
+    return body(`<div class="intro">${bar}<h1 tabindex="-1">Najdi lidi, se kterými se ti bude dobře bydlet</h1>
+<ol class="how"><li><b>Řekni, jak žiješ.</b> Pět rychlých otázek, stačí klepat.</li><li><b>Swipuj.</b> U každé nabídky vidíš, na kolik procent si sednete.</li><li><b>Ozvi se.</b> Napíšeš přímo na Instagram nebo Facebook.</li></ol>
+<div class="picks"><button class="main" data-intro="byty">Hledám pokoj</button><button class="main" data-intro="lide">Sháním spolubydlícího</button></div><button class="quiet" data-intro="end">Přeskočit úvod</button></div>`);
+  }
+  if (step <= HABITS.length) {
+    const i = step - 1;
+    return body(`<div class="intro">${bar}<h1 tabindex="-1">${QUESTIONS[i]}</h1><div class="picks">${HABITS[i][2].map((t, j) => `<button data-answer="${j}" aria-pressed="${S.profile.hab[i] === j}">${t}</button>`).join('')}</div>${back}</div>`);
+  }
+  return body(`<div class="intro">${bar}<h1 tabindex="-1">Hotovo, teď swipuj</h1>
+<div class="demo" aria-hidden="true"><div class="hand">${room({ id: 'r1' })}</div></div>
+<ul class="how plain"><li><b>Doprava</b> si nabídku uložíš.</li><li><b>Doleva</b> ji přeskočíš.</li><li><b>Klepnutím</b> otevřeš detail a napíšeš.</li></ul>
+<div class="picks"><button class="main" data-intro="start">Začít</button></div>${back}</div>`);
+};
+
+export const results = (kind, rows, any, S, saved) =>
+  modes(S, saved) +
   `<div class="count"><span>Nalezeno: ${rows.length}</span><span>Shoda podle <a href="#profil">tvých návyků</a></span></div>` +
   (rows.length ? `<div class="grid">${rows.map((x) => card(x, S)).join('')}</div>`
     : any ? `<div class="empty"><h2>Tady nic neodpovídá filtrům</h2><p>Zkus jinou čtvrť nebo uprav částku.</p><button data-reset="${kind}">Zrušit filtry</button></div>`
