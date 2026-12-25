@@ -288,6 +288,11 @@ async function publish() {
   };
   if (!row.name) return toast('Vyplň jméno.');
   if (uploading) return toast('Počkej, až se fotky nahrají.');
+  if (flat && !row.photos.length) {
+    $('photos').scrollIntoView({ block: 'center' });
+    $('photo-input').focus({ preventScroll: true });
+    return toast('Přidej aspoň jednu fotku pokoje.');
+  }
   const before = S.listings.find((x) => x.id === d.id)?.photos ?? [];
   if (!(await saveContact(d, true))) return;
   const saved = await attempt(() => api.saveListing(row));

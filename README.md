@@ -24,4 +24,4 @@ a ověří pravidla přístupu. Existující databázi toho jména smaže.
 ## Správa
 
 Kdo je v tabulce `admins`, vidí v profilu odkaz Nahlášené inzeráty. Po třech nahlášeních se inzerát sám skryje.
-Fotky se před nahráním zmenší v prohlížeči a ukládají se do úložiště `fotky`. Inzerát bez fotky má kreslený obrázek.
+Fotky se před nahráním zmenší v prohlížeči a ukládají se do úložiště `fotky`. Pokoj musí mít aspoň jednu fotku, hlídá to formulář. Ukázky mají kreslený obrázek.

@@ -180,7 +180,7 @@ const segment = (name, list, value, cls = '') =>
 const habits = (value, prefix) =>
   HABITS.map((h, i) => `<fieldset><legend>${h[0]}</legend>${segment(prefix + i, h[2].map((t, j) => [j, t]), value[i])}</fieldset>`).join('');
 
-export const photos = (list, busy) => `<legend>Fotky (nepovinné)</legend>${list.length ? `<div class="shots">${list.map((p, i) => `<div>${img(p, `Fotka ${i + 1}`)}<div class="acts">${i ? `<button type="button" data-cover="${esc(p)}">Dát první</button>` : '<span class="small">Hlavní</span>'}<button type="button" data-unphoto="${esc(p)}" aria-label="Odebrat fotku ${i + 1}">Odebrat</button></div></div>`).join('')}</div>` : ''}
+export const photos = (list, busy) => `<legend>Fotky pokoje (aspoň jedna)</legend>${list.length ? `<div class="shots">${list.map((p, i) => `<div>${img(p, `Fotka ${i + 1}`)}<div class="acts">${i ? `<button type="button" data-cover="${esc(p)}">Dát první</button>` : '<span class="small">Hlavní</span>'}<button type="button" data-unphoto="${esc(p)}" aria-label="Odebrat fotku ${i + 1}">Odebrat</button></div></div>`).join('')}</div>` : ''}
 ${busy ? '<p class="muted" role="status">Nahrávám…</p>' : list.length < 5 ? `<label class="btn pick">${list.length ? 'Přidat další' : 'Vybrat fotky'}<input id="photo-input" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>` : ''}
 <p class="note">Nejvýš pět. Vidí je každý, tak na nich ať nejsou lidé ani osobní věci.</p>`;
 
