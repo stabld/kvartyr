@@ -1,0 +1,19 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Adresa databáze a veřejný klíč. Obojí je součástí webu, data chrání pravidla přístupu v databázi.
+[context.production.environment]
+  VITE_SUPABASE_URL = "https://ctdytkxwblwtkkyzvquh.supabase.co"
+  VITE_SUPABASE_ANON_KEY = "sb_publishable_F2ejvVDAdi9M-Fa3tb4q2w_WJ-P2qo_"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Content-Security-Policy = "default-src 'self'; connect-src 'self' https://ctdytkxwblwtkkyzvquh.supabase.co; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
