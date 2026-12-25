@@ -5,7 +5,7 @@ const day = (n) => {
   d.setDate(d.getDate() + n);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const base = { sample: true, owner_id: null, expires_at: '2999-01-01T00:00:00Z' };
+const base = { sample: true, contact: { instagram: true, facebook: true }, owner_id: null, expires_at: '2999-01-01T00:00:00Z' };
 // Podle id se kreslí tváře a pokoje, proto jsou vybraná ručně.
 const flat = (id, name, title, area, rent, fees, dep, m2, mates, days, hab, description) =>
   ({ ...base, kind: 'byty', id, name, title, area, rent, fees, dep, m2, mates, available_from: day(days), hab, description, age: null, school: '' });

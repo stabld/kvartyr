@@ -1,11 +1,11 @@
 # Kvartýr
 
-Web pro mobil, kde studenti v Brně hledají pokoj nebo spolubydlící. Umí inzeráty, shodu podle návyků a chat.
+Web pro mobil, kde studenti v Brně hledají pokoj nebo spolubydlící. Umí inzeráty, shodu podle návyků a kontakt přes Instagram nebo Facebook.
 Frontend je Vite a čistý JavaScript, účty a databázi obstará Supabase.
 
 ## Spuštění
 
-1. V projektu Supabase spusťte `supabase/migrations/20261225220000_init.sql` (SQL Editor nebo `supabase db push`).
+1. V projektu Supabase spusťte postupně všechny soubory z `supabase/migrations` (SQL Editor nebo `supabase db push`).
 2. V Authentication > URL Configuration nastavte adresu webu jako Site URL i Redirect URL.
 3. Zkopírujte `.env.example` do `.env.local` a doplňte adresu projektu a veřejný klíč.
 4. `npm install` a `npm run dev`. Pro hosting `npm run build`, výsledek je ve složce `dist`.

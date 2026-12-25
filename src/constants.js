@@ -33,6 +33,22 @@ export const DEFAULT_HAB = [1, 1, 1, 0, 1];
 
 export const REASONS = [['podvod', 'Vypadá to na podvod'], ['nevhodne', 'Nevhodný obsah'], ['neaktualni', 'Už neplatí']];
 
+// Z odkazu, @jména nebo holého jména udělá jméno účtu. '' = prázdné, null = nejde poznat.
+export const socialName = (net, text) => {
+  let t = text.trim();
+  if (!t) return '';
+  const site = net === 'instagram' ? /^(https?:\/\/)?(www\.|m\.)?instagram\.com\//i : /^(https?:\/\/)?([a-z-]+\.)?(facebook|fb)\.com\//i;
+  const isLink = site.test(t);
+  t = t.replace(site, '').replace(/^@/, '');
+  if (net === 'facebook' && isLink) {
+    t = t.match(/^profile\.php\?(?:.*&)?id=(\d+)/)?.[1] ?? t.match(/^people\/[^/]+\/(\d+)/)?.[1] ?? t;
+  }
+  if (isLink) t = t.replace(/[?#].*$/, '').replace(/\/+$/, '');
+  const valid = net === 'instagram' ? /^[A-Za-z0-9._]{1,30}$/ : /^(share\/)?[A-Za-z0-9.]{3,60}$/;
+  return valid.test(t) ? t : null;
+};
+export const socialLink = (net, name) => (net === 'instagram' ? 'https://www.instagram.com/' : 'https://www.facebook.com/') + name;
+
 // Shoda dvou lidí v procentech.
 export const fit = (a, b) =>
   Math.round(100 - HABITS.reduce((sum, h, i) => sum + (h[1] * Math.abs(a[i] - b[i])) / 2, 0));
