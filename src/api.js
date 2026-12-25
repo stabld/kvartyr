@@ -7,18 +7,18 @@ export const configured = Boolean(url && key);
 export const sb = configured ? createClient(url, key, { auth: { flowType: 'implicit' } }) : null;
 
 const MESSAGES = {
-  too_fast: 'Posíláte zprávy moc rychle. Zkuste to za chvíli.',
-  too_many_listings: 'Můžete mít nejvýš 10 inzerátů. Nejdřív nějaký smažte.',
+  too_fast: 'Posíláš zprávy moc rychle. Zkus to za chvíli.',
+  too_many_listings: 'Můžeš mít nejvýš 10 inzerátů. Nejdřív nějaký smaž.',
   listing_gone: 'Tento inzerát už není aktivní.',
-  own_listing: 'Tohle je váš vlastní inzerát.',
+  own_listing: 'Tohle je tvůj vlastní inzerát.',
   blocked: 'Tomuto člověku nejde napsat.',
   'row-level security': 'Tohle teď nejde uložit. Konverzace může být zablokovaná.',
-  rate: 'Příliš mnoho pokusů. Zkuste to za chvíli.',
+  rate: 'Příliš mnoho pokusů. Zkus to za chvíli.',
 };
 export const explain = (e) => {
   const text = String(e?.message ?? e);
   const hit = Object.keys(MESSAGES).find((k) => text.includes(k));
-  return hit ? MESSAGES[hit] : 'Něco se nepovedlo. Zkontrolujte připojení a zkuste to znovu.';
+  return hit ? MESSAGES[hit] : 'Něco se nepovedlo. Zkontroluj připojení a zkus to znovu.';
 };
 
 const run = async (query) => {

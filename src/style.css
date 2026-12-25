@@ -1,8 +1,8 @@
-/* Vzhled Klid: bílá plocha, velké obrázky, jedna zelená. */
+/* Vzhled Lidé napřed: bílá plocha, nejdřív spolubydlící, jedna cihlová. */
 :root {
   color-scheme: light;
-  --bg: #fff; --ink: #161616; --soft: #5d605c; --line: #e3e5e0; --field: #f1f2ef;
-  --green: #0b6b57; --tint: #e6f2ee; --red: #b3261e;
+  --bg: #fff; --ink: #1d1a16; --soft: #655e55; --line: #e8e3dc; --edge: #978d80; --field: #f6f2ed;
+  --accent: #a8380f; --tint: #fbeae3; --red: #b3261e;
 }
 * { box-sizing: border-box; min-width: 0; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 Onest, system-ui, sans-serif; overflow-x: clip; }
@@ -11,17 +11,17 @@ h1 { font-size: clamp(30px, 4vw, 40px); font-weight: 700; letter-spacing: -.02em
 h2 { font-size: 22px; font-weight: 600; }
 h3 { font-size: 18px; font-weight: 600; line-height: 1.3; }
 p { margin: 0; }
-a { color: var(--green); }
+a { color: var(--accent); }
 .w { max-width: 1240px; margin: auto; padding-inline: max(20px, 4vw); }
 .muted { color: var(--soft); } .small { font-size: 14px; } .note { color: var(--soft); font-size: 14px; } .err { color: var(--red); font-weight: 600; }
 
 /* Záhlaví a navigace */
 header .w { display: flex; align-items: center; gap: 24px; padding-block: 14px; }
-.logo { font-weight: 700; font-size: 20px; color: var(--green); text-decoration: none; margin-right: auto; }
+.logo { font-weight: 700; font-size: 20px; color: var(--accent); text-decoration: none; margin-right: auto; }
 nav { display: flex; gap: 4px; }
 nav a { position: relative; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border-radius: 22px; color: var(--soft); font-weight: 600; text-decoration: none; }
 nav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-nav a[aria-current] { color: var(--green); background: var(--tint); }
+nav a[aria-current] { color: var(--accent); background: var(--tint); }
 nav a[data-new]::after { content: ""; position: absolute; top: 6px; left: 30px; width: 10px; height: 10px; border-radius: 50%; background: var(--red); border: 2px solid var(--bg); box-sizing: content-box; }
 .top { padding-block: 14px 0; }
 .top p { margin-top: 6px; max-width: 60ch; color: var(--soft); }
@@ -31,16 +31,16 @@ main { padding-bottom: 64px; }
 
 /* Formuláře a tlačítka */
 label { display: block; font-weight: 600; font-size: 14px; }
-input, select, textarea { font: 16px Onest, system-ui, sans-serif; width: 100%; min-height: 48px; margin-top: 6px; padding: 10px 14px; border: 1px solid transparent; border-radius: 14px; background: var(--field); color: var(--ink); }
+input, select, textarea { font: 16px Onest, system-ui, sans-serif; width: 100%; min-height: 48px; margin-top: 6px; padding: 10px 14px; border: 1px solid var(--edge); border-radius: 14px; background: #fff; color: var(--ink); }
 input::placeholder, textarea::placeholder { color: var(--soft); opacity: 1; }
 input[type=date] { -webkit-appearance: none; appearance: none; } /* Safari na iPhonu jinak pole roztáhne */
 textarea { min-height: 110px; resize: vertical; }
 button, .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 20px; border: 0; border-radius: 24px; background: var(--field); color: var(--ink); font: 600 16px Onest, system-ui, sans-serif; text-decoration: none; cursor: pointer; }
-.main { background: var(--green); color: #fff; }
+.main { background: var(--accent); color: #fff; }
 button:disabled { opacity: .6; cursor: default; }
-:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .chk { display: flex; align-items: center; gap: 10px; min-height: 48px; }
-.chk input { width: 22px; height: 22px; min-height: 0; margin: 0; accent-color: var(--green); }
+.chk input { width: 22px; height: 22px; min-height: 0; margin: 0; accent-color: var(--accent); }
 form.f { display: grid; gap: 20px; max-width: 760px; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 fieldset { border: 0; padding: 0; margin: 0; } legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
@@ -48,30 +48,32 @@ fieldset { border: 0; padding: 0; margin: 0; } legend { font-weight: 600; paddin
 .seg label { position: relative; font-size: 15px; }
 .seg input { position: absolute; inset: 0; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .seg span { display: flex; align-items: center; justify-content: center; height: 100%; min-height: 56px; padding: 8px; border-radius: 14px; background: var(--field); text-align: center; line-height: 1.25; }
-.seg input:checked + span { background: var(--green); color: #fff; }
-.seg input:focus-visible + span { outline: 3px solid var(--green); outline-offset: 2px; }
+.seg input:checked + span { background: var(--accent); color: #fff; }
+.seg input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
 .acts { display: flex; gap: 10px; flex-wrap: wrap; }
 
 /* Filtry: na mobilu schované pod vyhledávacím tlačítkem */
-#fold { display: none; width: 100%; min-height: 56px; margin-top: 16px; padding-inline: 18px; border-radius: 28px; justify-content: flex-start; gap: 12px; font-weight: 500; text-align: left; }
+#fold { display: none; width: 100%; min-height: 52px; margin-top: 16px; padding-inline: 16px; border: 1px solid var(--edge); border-radius: 14px; background: #fff; justify-content: flex-start; gap: 12px; font-weight: 500; text-align: left; }
 #fold svg { flex: none; }
 .filters { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; align-items: end; margin-top: 20px; }
 
 /* Karty */
 .count { display: flex; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; margin-bottom: 18px; color: var(--soft); font-size: 15px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 32px 24px; }
-.card { position: relative; }
-.pic { position: relative; border-radius: 22px; overflow: hidden; } .pic svg, .hero svg { display: block; width: 100%; }
-.hero { border-radius: 22px; overflow: hidden; }
-.fit { font-size: 14px; font-weight: 600; color: var(--green); }
-.pic .fit { position: absolute; left: 12px; bottom: 12px; padding: 5px 12px; border-radius: 16px; background: #fff; }
-.line { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; }
-.line b { white-space: nowrap; font-size: 18px; font-weight: 700; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 0 32px; }
+.card { position: relative; padding: 18px 0 20px; border-bottom: 1px solid var(--line); }
+.card .who > div:not(.faces) { flex: 1; }
+.pic { position: relative; aspect-ratio: 10 / 3; margin: 12px 0 10px; border-radius: 14px; overflow: hidden; }
+.pic .room { display: block; width: 100%; margin-top: -21%; }
+.hero { border-radius: 18px; overflow: hidden; } .hero svg { display: block; width: 100%; }
+.fit { font-size: 15px; font-weight: 600; color: var(--accent); }
+.cost { white-space: nowrap; font-size: 18px; font-weight: 700; }
+.name { font-weight: 500; overflow-wrap: anywhere; }
+.faces { display: flex; flex: none; } .faces .av { width: 58px; height: 58px; border: 3px solid #fff; } .faces .av + .av { margin-left: -18px; }
 .card h3 { overflow-wrap: anywhere; } .card h3 a { color: inherit; text-decoration: none; } .card h3 a::after { content: ""; position: absolute; inset: 0; }
-.person { display: grid; gap: 10px; align-content: start; padding: 20px; border-radius: 22px; background: var(--field); } .person p { overflow-wrap: anywhere; } .person .who { padding-right: 48px; }
-.save { position: absolute; top: 12px; right: 12px; z-index: 1; width: 48px; padding: 0; background: #fff; }
-.save svg { fill: none; stroke: var(--green); stroke-width: 2; } .save[aria-pressed=true] svg { fill: var(--green); }
-.who { display: flex; gap: 14px; align-items: center; } .av { width: 52px; height: 52px; border-radius: 50%; flex: none; }
+.person { display: grid; gap: 10px; align-content: start; } .person p { overflow-wrap: anywhere; } .person .who { padding-right: 48px; }
+.save { position: absolute; top: 10px; right: 10px; z-index: 1; width: 44px; min-height: 44px; padding: 0; background: #fff; }
+.save svg { fill: none; stroke: var(--accent); stroke-width: 2; } .person .save { top: 24px; right: 0; background: var(--field); } .save[aria-pressed=true] svg { fill: var(--accent); }
+.who { display: flex; gap: 12px; align-items: center; } .av { width: 52px; height: 52px; border-radius: 50%; flex: none; }
 .empty { display: grid; gap: 14px; justify-items: center; padding: 56px 16px; text-align: center; }
 
 /* Detail */
@@ -92,8 +94,8 @@ summary { min-height: 44px; padding-top: 10px; cursor: pointer; }
 .list p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chathead { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; max-width: 760px; margin: 6px 0 24px; }
 .chat { display: grid; gap: 8px; max-width: 760px; }
-.msg { justify-self: start; max-width: 80%; padding: 10px 16px; border-radius: 20px; background: var(--field); overflow-wrap: anywhere; white-space: pre-wrap; } .msg.me { justify-self: end; background: var(--green); color: #fff; }
-#quick { max-width: 760px; } #quick button { min-height: 44px; padding: 8px 16px; background: var(--tint); color: var(--green); font-size: 15px; }
+.msg { justify-self: start; max-width: 80%; padding: 10px 16px; border-radius: 20px; background: var(--field); overflow-wrap: anywhere; white-space: pre-wrap; } .msg.me { justify-self: end; background: var(--accent); color: #fff; }
+#quick { max-width: 760px; } #quick button { min-height: 44px; padding: 8px 16px; background: var(--tint); color: var(--accent); font-size: 15px; }
 .send { display: flex; gap: 10px; max-width: 760px; margin-top: 16px; } .send input { flex: 1; margin: 0; border-radius: 24px; }
 
 .prose { display: grid; gap: 14px; max-width: 65ch; }

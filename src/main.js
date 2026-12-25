@@ -118,7 +118,7 @@ async function route() {
     if (page && !listing) return show(view.message('Inzerát už tu není', 'Mohl vypršet nebo ho majitel smazal.', '<a class="btn main" href="#byty">Prohlédnout pokoje</a>'));
     if (page === 'psat') {
       if (needLogin()) return;
-      if (!S.profile.name) { S.returnTo = location.hash; toast('Nejdřív vyplňte jméno, ať druhá strana ví, kdo píše.'); return go('#profil'); }
+      if (!S.profile.name) { S.returnTo = location.hash; toast('Nejdřív vyplň jméno, ať druhá strana ví, kdo píše.'); return go('#profil'); }
       const rows = await refreshInbox();
       if (mine !== turn) return;
       const open = rows.find((r) => r.listing_id === id);
@@ -205,13 +205,13 @@ async function publish() {
     title: flat ? d.title.trim() || `Volný pokoj, ${d.area}` : '',
     age: flat ? null : +d.age, school: flat ? '' : d.school,
   };
-  if (!row.name) return toast('Vyplňte jméno.');
+  if (!row.name) return toast('Vyplň jméno.');
   const saved = await attempt(() => api.saveListing(row));
   if (!saved) return;
   S.listings = [saved, ...S.listings.filter((x) => x.id !== saved.id)];
   S.draft = null;
   store.set('draft', null);
-  if (!S.profile.name) { S.profile.name = row.name; flushProfile(); }
+  if (!S.profile.name) { [S.profile.name] = view.people(row); flushProfile(); }
   go(view.link(saved));
   toast(d.id ? 'Změny jsou uložené.' : 'Inzerát je zveřejněný.');
 }
@@ -250,10 +250,10 @@ document.addEventListener('click', async (e) => {
     toast('Formulář je prázdný.', () => { S.draft = old; go('#pridat'); });
   }
   else if (d.report) {
-    try { await api.report(d.report, d.reason); toast('Děkujeme, inzerát jste nahlásili.'); }
+    try { await api.report(d.report, d.reason); toast('Děkujeme, inzerát je nahlášený.'); }
     catch (err) {
-      if (!S.user) { store.set('next', location.hash); go('#prihlaseni'); toast('Pro nahlášení se přihlaste.'); }
-      else toast(err?.code === '23505' ? 'Tento inzerát už jste nahlásili.' : api.explain(err));
+      if (!S.user) { store.set('next', location.hash); go('#prihlaseni'); toast('Pro nahlášení se přihlas.'); }
+      else toast(err?.code === '23505' ? 'Tento inzerát už máš nahlášený.' : api.explain(err));
     }
   }
   else if (d.block) {
