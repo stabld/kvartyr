@@ -1,10 +1,13 @@
 import * as api from './api.js';
 import * as view from './views.js';
 import { DEFAULT_HAB, NEAR, SCHOOLS, fit } from './constants.js';
+import { SAMPLES } from './samples.js';
 
 const $ = (id) => document.getElementById(id);
 const app = $('app');
 const UUID = '[0-9a-f-]{36}';
+const samples = import.meta.env.VITE_SAMPLES ? SAMPLES : [];
+const isSample = (id) => samples.some((x) => x.id === id);
 
 // Místní úložiště: návyky a uložené nabídky nepřihlášeného, rozepsaný inzerát, kam se vrátit po přihlášení.
 const store = {
@@ -116,6 +119,7 @@ async function route() {
     if (page === 'chat') { if (!needLogin()) await openChat(id, mine); return; }
     if (page === 'clovek' && needLogin()) return;
     if (page && !listing) return show(view.message('Inzerát už tu není', 'Mohl vypršet nebo ho majitel smazal.', '<a class="btn main" href="#byty">Prohlédnout pokoje</a>'));
+    if (page === 'psat' && listing.sample) return show(view.message('Tohle je jen ukázka', 'Inzerát je vymyšlený, takže za ním nikdo není. U skutečného inzerátu se tady otevře chat.', `<a class="btn main" href="${view.link(listing)}">Zpět na inzerát</a>`));
     if (page === 'psat') {
       if (needLogin()) return;
       if (!S.profile.name) { S.returnTo = location.hash; toast('Nejdřív vyplň jméno, ať druhá strana ví, kdo píše.'); return go('#profil'); }
@@ -167,12 +171,13 @@ async function toggleSaved(id, button) {
     S.saved = value ? [...S.saved, id] : S.saved.filter((x) => x !== id);
     button.setAttribute('aria-pressed', value);
     if ('text' in button.dataset) button.textContent = value ? 'Uloženo' : 'Uložit na později';
-    if (!S.user) store.set('saved', S.saved);
+    // Ukázky nejsou v databázi, pamatuje si je jen prohlížeč.
+    store.set('saved', S.user ? S.saved.filter(isSample) : S.saved);
   };
   apply(on);
   const kind = $('flt')?.dataset.k;
   if (kind && S.filters[kind].saved) drawList(kind);
-  if (S.user && (await attempt(async () => { await (on ? api.addSaved([id]) : api.removeSaved(id)); return true; })) === undefined) apply(!on);
+  if (S.user && !isSample(id) && (await attempt(async () => { await (on ? api.addSaved([id]) : api.removeSaved(id)); return true; })) === undefined) apply(!on);
 }
 
 let sending = false;
@@ -312,17 +317,19 @@ async function loadUser() {
   const id = S.user.id;
   const [profile, saved] = await Promise.all([api.getProfile(id), api.getSaved()]);
   S.profile = profile ?? (await api.saveProfile({ id, ...guestProfile() }));
-  const local = store.get('saved', []).filter((x) => !saved.includes(x) && S.listings.some((l) => l.id === x));
+  const kept = store.get('saved', []);
+  const shown = kept.filter(isSample);
+  const local = kept.filter((x) => !isSample(x) && !saved.includes(x) && S.listings.some((l) => l.id === x));
   if (local.length) await api.addSaved(local);
-  S.saved = [...saved, ...local];
-  store.set('saved', null);
+  S.saved = [...saved, ...local, ...shown];
+  store.set('saved', shown.length ? shown : null);
   store.set('profile', null);
 }
 
 async function load() {
   show(view.loading(), false);
   try {
-    S.listings = await api.getListings();
+    S.listings = [...(await api.getListings()), ...samples];
     if (S.user) await loadUser();
     else { S.profile = guestProfile(); S.saved = store.get('saved', []); }
   } catch (e) {

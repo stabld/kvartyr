@@ -66,6 +66,7 @@ fieldset { border: 0; padding: 0; margin: 0; } legend { font-weight: 600; paddin
 .pic .room { display: block; width: 100%; margin-top: -21%; }
 .hero { border-radius: 18px; overflow: hidden; } .hero svg { display: block; width: 100%; }
 .fit { font-size: 15px; font-weight: 600; color: var(--accent); }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 8px; background: var(--tint); color: var(--ink); font-size: 13px; font-weight: 500; }
 .cost { white-space: nowrap; font-size: 18px; font-weight: 700; }
 .name { font-weight: 500; overflow-wrap: anywhere; }
 .faces { display: flex; flex: none; } .faces .av { width: 58px; height: 58px; border: 3px solid #fff; } .faces .av + .av { margin-left: -18px; }

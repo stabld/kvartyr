@@ -17,6 +17,7 @@ a ověří pravidla přístupu. Existující databázi toho jména smaže.
 
 ## Před spuštěním pro veřejnost
 
+- Vypnout ukázkové inzeráty: smazat `VITE_SAMPLES` v `netlify.toml` (a případně `src/samples.js`).
 - Vlastní SMTP pro přihlašovací e-maily (vestavěné odesílání Supabase je jen na zkoušení).
 - Doplnit provozovatele a kontakt do stránky Soukromí a pravidla (`src/views.js`, funkce `rules`) a nechat ji zkontrolovat.
 - Určit, kdo čte tabulku `reports` s nahlášenými inzeráty.

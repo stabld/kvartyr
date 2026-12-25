@@ -53,11 +53,11 @@ const faces = (x) => `<div class="faces">${people(x).slice(0, 3).map((n) => face
 
 export const card = (x, S) => {
   const mine = x.owner_id === S.user?.id;
-  const label = `<span class="fit">${mine ? 'Tvůj inzerát' : fitLabel(x, S)}</span>`;
+  const label = `<span class="fit">${mine ? 'Tvůj inzerát' : fitLabel(x, S)}</span>${x.sample ? ' <span class="tag">Ukázka</span>' : ''}`;
   const save = mine ? '' : heart(x, S);
   return isFlat(x)
     ? `<article class="card"><div class="who">${faces(x)}<div><h3><a href="${link(x)}">${esc(group(x))}</a></h3>${label}</div><b class="cost">${kc(total(x))}</b></div><div class="pic">${room(x)}${save}</div><p class="name">${esc(x.title)}</p><p class="muted small">${esc(x.area)} · ${x.m2} m² · ${date(x.available_from)}</p></article>`
-    : `<article class="card person">${save}<div class="who">${face(x.id)}<div><h3><a href="${link(x)}">${esc(x.name)}, ${x.age}</a></h3><p class="muted small">${esc(x.school)}</p></div></div>${x.description ? `<p>${esc(x.description)}</p>` : ''}<p class="muted">${esc(x.area)} · do ${kc(x.rent)} · ${date(x.available_from)}</p>${label}</article>`;
+    : `<article class="card person">${save}<div class="who">${face(x.id)}<div><h3><a href="${link(x)}">${esc(x.name)}, ${x.age}</a></h3><p class="muted small">${esc(x.school)}</p></div></div>${x.description ? `<p>${esc(x.description)}</p>` : ''}<p class="muted">${esc(x.area)} · do ${kc(x.rent)} · ${date(x.available_from)}</p><p>${label}</p></article>`;
 };
 
 export const filterText = (kind, f) => [
@@ -87,7 +87,7 @@ export const detail = (x, S) => {
   const flat = isFlat(x);
   const mine = x.owner_id === S.user?.id;
   const write = `<a class="btn main" href="#psat-${x.id}">Napsat zprávu</a>`;
-  return body(`<a class="back" href="#${x.kind}">Zpět na ${flat ? 'pokoje' : 'lidi'}</a><div class="two"><div class="stack2">
+  return body(`<a class="back" href="#${x.kind}">Zpět na ${flat ? 'pokoje' : 'lidi'}</a>${x.sample ? '<p class="note" style="margin:8px 0 16px"><span class="tag">Ukázka</span> Tenhle inzerát je vymyšlený.</p>' : ''}<div class="two"><div class="stack2">
 <div class="who">${flat ? faces(x) : face(x.id)}<div><h1 tabindex="-1">${esc(flat ? x.title : `${x.name}, ${x.age}`)}</h1><p class="muted">${flat ? `${esc(group(x))} · ${esc(x.area)}` : `${esc(x.school)} · chce bydlet: ${esc(x.area)}`}</p></div></div>
 ${flat ? `<div class="hero">${room(x)}</div>` : ''}
 ${x.description ? `<p style="max-width:65ch;white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.description)}</p>` : ''}
@@ -101,7 +101,7 @@ ${flat ? `<div><dt>Nájem</dt><dd>${kc(x.rent)}</dd></div><div><dt>Energie a slu
 ${mine ? `<div class="acts"><button class="main" data-edit="${x.id}">Upravit</button><button data-del="${x.id}">Smazat</button></div><p class="note">Inzerát je vidět do ${new Date(x.expires_at).toLocaleDateString('cs-CZ')}. Uložením úprav ho prodloužíš o 60 dní.</p>`
     : `${write}<button data-save="${x.id}" data-text aria-pressed="${S.saved.includes(x.id)}">${S.saved.includes(x.id) ? 'Uloženo' : 'Uložit na později'}</button>
 ${flat ? '<p class="small">Neposílej kauci, dokud byt neuvidíš a nemáš podepsanou smlouvu.</p>' : ''}
-<details><summary>Nahlásit inzerát</summary><div class="acts" style="margin-top:10px">${REASONS.map(([k, t]) => `<button data-report="${x.id}" data-reason="${k}">${t}</button>`).join('')}</div></details>`}</aside></div>`);
+${x.sample ? '' : `<details><summary>Nahlásit inzerát</summary><div class="acts" style="margin-top:10px">${REASONS.map(([k, t]) => `<button data-report="${x.id}" data-reason="${k}">${t}</button>`).join('')}</div></details>`}`}</aside></div>`);
 };
 
 const segment = (name, list, value, cls = '') =>
