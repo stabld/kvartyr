@@ -96,7 +96,7 @@ summary { min-height: 44px; padding-top: 10px; cursor: pointer; }
 .reach { display: grid; gap: 10px; } .mob { display: none; }
 
 .prose { display: grid; gap: 14px; max-width: 65ch; }
-#toast { position: fixed; left: 50%; bottom: 100px; z-index: 9; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; width: max-content; max-width: calc(100vw - 32px); min-height: 52px; padding: 8px 10px 8px 18px; border-radius: 26px; background: var(--ink); color: #fff; }
+#toast { position: fixed; left: 50%; bottom: 112px; z-index: 9; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; width: max-content; max-width: calc(100vw - 32px); min-height: 52px; padding: 8px 10px 8px 18px; border-radius: 26px; background: var(--ink); color: #fff; }
 #toast:empty { display: none; } #toast button { min-height: 44px; background: #fff; }
 footer { padding-block: 20px; border-top: 1px solid var(--line); color: var(--soft); font-size: 14px; }
 
@@ -109,9 +109,10 @@ footer { padding-block: 20px; border-top: 1px solid var(--line); color: var(--so
 @media (max-width: 700px) {
   header .w { padding-block: 14px 0; }
   nav { position: fixed; inset: auto 0 0; z-index: 5; gap: 0; padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--bg); border-top: 1px solid var(--line); }
-  nav a { flex: 1; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 0; border-radius: 14px; font-size: 13px; }
+  nav a { flex: 1; flex-direction: column; justify-content: flex-start; gap: 2px; padding: 6px 0; border-radius: 14px; font-size: 13px; line-height: 1.2; text-align: center; white-space: normal; }
+  nav a:nth-child(-n+2) { flex-grow: 1.35; }
   nav a[aria-current] { background: none; }
-  footer { padding-bottom: 100px; }
+  footer { padding-bottom: 116px; }
   .row { grid-template-columns: minmax(0, 1fr); }
   .seg label, .hab div { font-size: 14px; } .hab div { grid-template-columns: 5.5em 1fr 1fr; gap: 8px; }
 }
