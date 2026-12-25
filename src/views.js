@@ -1,0 +1,155 @@
+// Šablony obrazovek. Vše, co napsali lidé, musí projít esc().
+import { AREAS, HABITS, NO_SCHOOL, REASONS, SCHOOLS, fit } from './constants.js';
+import { face, room } from './drawings.js';
+
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const kc = (n) => `${Number(n || 0).toLocaleString('cs-CZ')} Kč`;
+export const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const date = (s) => {
+  if (!s || s <= today()) return 'ihned';
+  const [y, m, d] = s.split('-');
+  return `od ${+d}. ${+m}. ${y}`;
+};
+const time = (s) => new Date(s).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+export const isFlat = (x) => x.kind === 'byty';
+export const total = (x) => x.rent + x.fees;
+export const link = (x) => (isFlat(x) ? '#byt-' : '#clovek-') + x.id;
+const matesText = (n) => (n === 0 ? 'bez dalších lidí' : n === 1 ? '1 spolubydlící' : `${n} spolubydlících`);
+
+const options = (list, value, any) =>
+  [...(any ? [['', any]] : []), ...list.map((o) => (Array.isArray(o) ? o : [String(o), String(o)]))]
+    .map(([k, t]) => `<option value="${esc(k)}"${String(k) === String(value ?? '') ? ' selected' : ''}>${esc(t)}</option>`).join('');
+const range = (from, to, step, format) =>
+  Array.from({ length: (to - from) / step + 1 }, (_, i) => [String(from + i * step), format(from + i * step)]);
+// Hodnota mimo nabídku (starší inzerát) nesmí při úpravě tiše změnit cenu.
+const withValue = (list, value, format) =>
+  value === '' || value == null || list.some(([k]) => k === String(value)) ? list : [[String(value), format(value)], ...list];
+
+const top = (title, text = '') =>
+  `<section class="top"><div class="w"><h1 tabindex="-1">${esc(title)}</h1>${text ? `<p>${text}</p>` : ''}</div></section>`;
+const body = (html) => `<div class="w body">${html}</div>`;
+
+export const message = (title, text, action = '') =>
+  body(`<div class="empty"><h1 tabindex="-1">${esc(title)}</h1><p>${esc(text)}</p>${action}</div>`);
+export const loading = () => body('<p class="muted" role="status">Načítám…</p>');
+
+const fitBar = (x, S) => `<div class="fit"><span>Shoda ${fit(S.profile.hab, x.hab)} %</span><span class="bar"><i style="width:${fit(S.profile.hab, x.hab)}%"></i></span></div>`;
+const heart = (x, S) => `<button class="save" data-save="${x.id}" aria-pressed="${S.saved.includes(x.id)}" aria-label="Uložit: ${esc(x.title || x.name)}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S3 14.500 3 8.500A4.700 4.700 0 0 1 12 6a4.700 4.700 0 0 1 9 2.500C21 14.500 12 20 12 20z"/></svg></button>`;
+
+export const card = (x, S) => {
+  const mine = x.owner_id === S.user?.id;
+  const foot = mine ? '<p class="small">Váš inzerát</p>' : fitBar(x, S);
+  return isFlat(x)
+    ? `<article class="card">${room(x)}${mine ? '' : heart(x, S)}<div class="in"><p class="price">${kc(total(x))} <small>měsíčně s poplatky</small></p><h3><a href="${link(x)}">${esc(x.title)}</a></h3><p class="muted">Brno, ${esc(x.area)} · ${x.m2} m² · ${date(x.available_from)}</p>${foot}</div></article>`
+    : `<article class="card">${mine ? '' : heart(x, S)}<div class="in"><div class="who">${face(x.id)}<div><h3><a href="${link(x)}">${esc(x.name)}, ${x.age}</a></h3><p class="muted small">${esc(x.school)}</p></div></div>${x.description ? `<p>${esc(x.description)}</p>` : ''}<p class="muted">${esc(x.area)} · do ${kc(x.rent)} · ${date(x.available_from)}</p>${foot}</div></article>`;
+};
+
+export const list = (kind, f) => {
+  const flat = kind === 'byty';
+  return `<section class="top"><div class="w"><h1 tabindex="-1">${flat ? 'Najdi pokoj a lidi k němu' : 'Najdi spolubydlící do bytu'}</h1><p>${flat ? 'Volné pokoje v Brně, seřazené podle toho, jak si budete rozumět.' : 'Lidé, kteří právě hledají bydlení. Máte volný pokoj? Napište jim, nebo přidejte inzerát.'}</p>
+<form class="filters" id="flt" data-k="${kind}"><label>Čtvrť<select id="q-area" name="area">${options(AREAS, f.area, 'Celé Brno')}</select></label>
+<label>${flat ? 'Blízko školy' : 'Škola'}<select id="q-near" name="near">${options(SCHOOLS, f.near, 'Všechny')}</select></label>
+<label>${flat ? 'Nejvýš měsíčně' : 'Rozpočet aspoň'}<select id="q-max" name="max">${options(range(5000, 15000, 1000, kc), f.max, 'Nerozhoduje')}</select></label>
+<label>${flat ? 'Volné nejpozději' : 'Nastěhování do'}<input id="q-by" name="by" type="date" value="${esc(f.by)}"></label>
+<label>Řadit podle<select id="q-sort" name="sort">${options([['fit', 'Shody'], ['price', flat ? 'Ceny' : 'Rozpočtu'], ['date', 'Data nastěhování']], f.sort)}</select></label>
+<label class="chk"><input id="q-saved" name="saved" type="checkbox"${f.saved ? ' checked' : ''}>Jen uložené</label></form></div></section><div class="w body" id="list"></div>`;
+};
+
+export const results = (kind, rows, any, S) =>
+  `<div class="count"><span>Nalezeno: ${rows.length}</span><span>Shoda se počítá z <a href="#profil" style="color:var(--blue)">vašich návyků</a></span></div>` +
+  (rows.length ? `<div class="grid">${rows.map((x) => card(x, S)).join('')}</div>`
+    : any ? `<div class="empty"><h2>Tady nic neodpovídá filtrům</h2><p>Zkuste jinou čtvrť nebo upravte částku.</p><button data-reset="${kind}">Zrušit filtry</button></div>`
+      : `<div class="empty"><h2>${kind === 'byty' ? 'Zatím tu není žádný pokoj' : 'Zatím tu nikdo nehledá bydlení'}</h2><p>Přidejte první inzerát, zabere to minutu.</p><a class="btn main" href="#pridat">Přidat inzerát</a></div>`);
+
+export const detail = (x, S) => {
+  const flat = isFlat(x);
+  const mine = x.owner_id === S.user?.id;
+  const write = `<a class="btn main" href="#psat-${x.id}">Napsat zprávu</a>`;
+  return body(`<a class="back" href="#${x.kind}">Zpět na ${flat ? 'pokoje' : 'lidi'}</a><div class="two"><div class="stack2">${flat ? `<div class="hero">${room(x)}</div>` : ''}
+<div class="who">${flat ? '' : face(x.id)}<div><h1 tabindex="-1">${esc(flat ? x.title : `${x.name}, ${x.age}`)}</h1><p class="muted">${flat ? `Brno, ${esc(x.area)}` : `${esc(x.school)} · chce bydlet: ${esc(x.area)}`}</p></div></div>
+${x.description ? `<p style="max-width:65ch;white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.description)}</p>` : ''}
+${mine ? '' : `<a class="btn main mob" href="#psat-${x.id}">Napsat zprávu${flat ? ` · ${kc(total(x))} měsíčně` : ''}</a>`}
+<section><h2>${mine ? 'Návyky v inzerátu' : `Shoda soužití ${fit(S.profile.hab, x.hab)} %`}</h2><div class="hab">${mine ? '' : `<div class="muted"><span></span><span>${flat ? 'Byt' : esc(x.name)}</span><span>Vy</span></div>`}
+${HABITS.map((h, i) => `<div><span class="muted">${h[0]}</span><span>${h[2][x.hab[i]]}</span>${mine ? '' : `<span class="${Math.abs(x.hab[i] - S.profile.hab[i]) > 1 ? 'no' : ''}">${h[2][S.profile.hab[i]]}</span>`}</div>`).join('')}</div>
+${mine ? '' : '<p class="note" style="margin-top:10px">Červeně jsou věci, o kterých si promluvte předem.</p>'}</section></div>
+<aside class="panel"><p class="price">${flat ? kc(total(x)) : `Do ${kc(x.rent)}`} <small>měsíčně</small></p><dl>
+${flat ? `<div><dt>Nájem</dt><dd>${kc(x.rent)}</dd></div><div><dt>Energie a služby</dt><dd>${kc(x.fees)}</dd></div><div><dt>Vratná kauce</dt><dd>${kc(x.dep)}</dd></div><div><dt>Pokoj</dt><dd>${x.m2} m²</dd></div><div><dt>V bytě</dt><dd>${matesText(x.mates)}</dd></div><div><dt>Nabízí</dt><dd>${esc(x.name)}</dd></div>` : ''}
+<div><dt>Nastěhování</dt><dd>${date(x.available_from)}</dd></div></dl>
+${mine ? `<div class="acts"><button class="main" data-edit="${x.id}">Upravit</button><button data-del="${x.id}">Smazat</button></div><p class="note">Inzerát je vidět do ${new Date(x.expires_at).toLocaleDateString('cs-CZ')}. Uložením úprav ho prodloužíte o 60 dní.</p>`
+    : `${write}<button data-save="${x.id}" data-text aria-pressed="${S.saved.includes(x.id)}">${S.saved.includes(x.id) ? 'Uloženo' : 'Uložit na později'}</button>
+${flat ? '<p class="small">Neposílejte kauci, dokud byt neuvidíte a nemáte podepsanou smlouvu.</p>' : ''}
+<details><summary>Nahlásit inzerát</summary><div class="acts" style="margin-top:10px">${REASONS.map(([k, t]) => `<button data-report="${x.id}" data-reason="${k}">${t}</button>`).join('')}</div></details>`}</aside></div>`);
+};
+
+const segment = (name, list, value, cls = '') =>
+  `<div class="seg ${cls}">${list.map(([k, t]) => `<label><input type="radio" id="${name}-${k}" name="${name}" value="${k}"${String(k) === String(value) ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>`;
+const habits = (value, prefix) =>
+  HABITS.map((h, i) => `<fieldset><legend>${h[0]}</legend>${segment(prefix + i, h[2].map((t, j) => [j, t]), value[i])}</fieldset>`).join('');
+
+export const listingForm = (d) => {
+  const flat = d.kind === 'byty';
+  const select = (k, label, list, format = String) => `<label>${label}<select id="f-${k}" name="${k}">${options(withValue(list, d[k], format), d[k])}</select></label>`;
+  const input = (k, label, attrs = '') => `<label>${label}<input id="f-${k}" name="${k}" value="${esc(d[k])}" ${attrs}></label>`;
+  const m2 = (n) => `${n} m²`;
+  return top(d.id ? 'Upravit inzerát' : 'Přidat inzerát') + body(`<form class="f" id="add">
+${d.id ? '' : `<fieldset><legend>Co potřebujete?</legend>${segment('kind', [['byty', 'Mám volný pokoj'], ['lide', 'Hledám bydlení']], d.kind, 's2')}</fieldset>`}
+${flat ? input('name', 'Vaše jméno', 'required maxlength="40" autocomplete="given-name"')
+    : `<div class="row">${input('name', 'Jméno', 'required maxlength="40" autocomplete="given-name"')}${select('age', 'Věk', range(18, 45, 1, String))}</div>${select('school', 'Škola', [...SCHOOLS, NO_SCHOOL].map((s) => [s, s]))}`}
+<div class="row">${select('area', 'Čtvrť', AREAS.map((a) => [a, a]))}${select('rent', flat ? 'Nájem měsíčně' : 'Rozpočet měsíčně', range(3000, 20000, 500, kc), kc)}</div>
+${flat ? `<div class="row">${select('fees', 'Energie a služby', range(0, 5000, 250, kc), kc)}${select('dep', 'Vratná kauce', range(0, 40000, 1000, kc), kc)}</div>
+<div class="row">${select('m2', 'Velikost pokoje', range(6, 40, 1, m2), m2)}${select('mates', 'Kolik lidí už v bytě bydlí', range(0, 8, 1, String))}</div>` : ''}
+${input('available_from', 'Nastěhování od', 'type="date" required')}
+<h2>${flat ? 'Jak to u vás chodí' : 'Jak bydlíte'}</h2>${habits(d.hab, 'fh')}
+${flat ? input('title', 'Název inzerátu (nepovinný)', 'maxlength="70"') : ''}
+<label>Popis (nepovinný)<textarea id="f-description" name="description" maxlength="800">${esc(d.description)}</textarea></label>
+<p class="note">Přesnou adresu ani telefon do inzerátu nepište, pošlete je až ve zprávě.</p>
+<div class="acts"><button class="main">${d.id ? 'Uložit změny' : 'Zveřejnit'}</button><button type="button" data-clear>Zahodit</button></div></form>`);
+};
+
+export const profile = (S) => {
+  const mine = S.user ? S.listings.filter((x) => x.owner_id === S.user.id) : [];
+  return top('Váš profil', 'Podle návyků se počítá shoda u každé nabídky. Změny se ukládají hned.') + body(`<form class="f" id="prof">
+<div class="row"><label>Jméno<input id="p-name" name="name" maxlength="40" autocomplete="given-name" value="${esc(S.profile.name)}"></label>
+<label>Škola<select id="p-school" name="school">${options([...SCHOOLS, NO_SCHOOL], S.profile.school, 'Vyberte')}</select></label></div>${habits(S.profile.hab, 'ph')}${S.returnTo ? `<a class="btn main" href="${S.returnTo}">Pokračovat ke zprávě</a>` : ''}</form>
+${mine.length ? `<h2 style="margin:36px 0 16px">Vaše inzeráty</h2><div class="grid">${mine.map((x) => card(x, S)).join('')}</div>` : ''}
+<h2 style="margin:36px 0 16px">Účet</h2>
+${S.user ? `<p style="margin-bottom:12px">Přihlášení: ${esc(S.user.email)}</p><div class="acts"><button data-signout>Odhlásit</button><button data-delete-account>Smazat účet</button></div>`
+    : '<div class="acts"><a class="btn main" href="#prihlaseni">Přihlásit nebo registrovat</a></div><p class="note" style="margin-top:10px">Bez přihlášení se návyky ukládají jen v tomto prohlížeči.</p>'}`);
+};
+
+export const confirmDelete = () =>
+  body(`<div class="prose"><h1 tabindex="-1">Smazat účet?</h1><p>Smažou se vaše inzeráty, uložené nabídky i všechny konverzace, a to i druhé straně. Vrátit to nejde.</p><div class="acts"><button data-delete-account-yes>Ano, smazat vše</button><a class="btn main" href="#profil">Nechat účet</a></div></div>`);
+
+export const login = (sent) => sent
+  ? message('Podívejte se do e-mailu', `Na ${sent} jsme poslali odkaz. Klepnutím na něj se přihlásíte. Když nedorazí, zkontrolujte spam.`, '<button data-again>Použít jiný e-mail</button>')
+  : top('Přihlášení', 'Zadejte e-mail a pošleme vám odkaz. Heslo nepotřebujete a účet se založí sám.') + body(`<form class="f" id="login" style="max-width:420px"><label>E-mail<input id="l-email" name="email" type="email" required autocomplete="email" inputmode="email"></label><button class="main">Poslat přihlašovací odkaz</button><p class="note">Přihlášením souhlasíte s <a href="#soukromi">pravidly</a> a potvrzujete, že je vám aspoň 18 let.</p></form>`);
+
+export const inbox = (rows) => top('Zprávy') + body(rows.length
+  ? `<div class="list">${rows.map((c) => `<a href="#chat-${c.id}">${face(c.partner_id)}<div><b>${esc(c.partner_name)}</b>${c.unread ? ' <b class="err small">Nová</b>' : ''}<p class="small">${esc(c.title)}</p><p class="muted small">${c.last_mine ? 'Vy: ' : ''}${esc(c.last_body)}</p></div></a>`).join('')}</div>`
+  : '<div class="empty"><h2>Zatím žádné zprávy</h2><a class="btn main" href="#byty">Prohlédnout pokoje</a></div>');
+
+const QUICK = {
+  first: { byty: ['Ahoj, je pokoj ještě volný?', 'Ahoj, můžu se přijít podívat?'], lide: ['Ahoj, máme volný pokoj. Máš zájem?', 'Ahoj, kdy se chceš nastěhovat?'] },
+  next: ['Kdy se můžeme potkat?', 'Hodí se mi to odpoledne.', 'Hodí se mi to večer.', 'Domluveno.', 'Děkuji, ozvu se.', 'Už je to bohužel obsazené.'],
+};
+
+export const chat = (c) => body(`<a class="back" href="#${c.id ? 'zpravy' : (c.kind === 'byty' ? 'byt-' : 'clovek-') + c.listing_id}">Zpět</a><h1 tabindex="-1">${esc(c.partner)}</h1>
+<div class="chathead"><p>${c.listing_id ? `<a href="${c.kind === 'lide' ? '#clovek-' : '#byt-'}${c.listing_id}" style="color:var(--blue)">${esc(c.title)}</a>` : esc(c.title)}</p>
+${c.id ? `<button data-block="${c.partner_id}">${c.blocked ? 'Odblokovat' : 'Zablokovat'}</button>` : ''}</div>
+<div class="chat" id="messages" aria-live="polite">${messages(c)}</div>
+${c.blocked ? '<p class="note" style="margin-top:20px">Tohoto člověka máte zablokovaného.</p>' : `<div class="acts" id="quick" style="margin-top:20px">${quick(c)}</div>
+<form class="send" id="send"><input id="m-text" name="text" aria-label="Zpráva" placeholder="Napište zprávu" maxlength="1000" autocomplete="off"><button class="main">Odeslat</button></form>`}`);
+export const messages = (c) => c.messages.length
+  ? c.messages.map((m) => `<p class="msg${m.sender_id === c.me ? ' me' : ''}" title="${time(m.created_at)}">${esc(m.body)}</p>`).join('')
+  : '<p class="muted">Vyberte první zprávu, nebo napište vlastní.</p>';
+export const quick = (c) => (c.messages.length ? QUICK.next : QUICK.first[c.kind] ?? QUICK.next)
+  .map((q) => `<button data-quick="${esc(q)}">${esc(q)}</button>`).join('');
+
+export const rules = () => body(`<div class="prose"><h1 tabindex="-1">Soukromí a pravidla</h1>
+<h2>Co je vidět ostatním</h2><p>Inzeráty na pokoje vidí každý. Inzeráty lidí, kteří hledají bydlení, vidí jen přihlášení. Váš e-mail ostatním neukazujeme. Jméno a školu z profilu vidí lidé, se kterými si píšete.</p>
+<h2>Co ukládáme</h2><p>E-mail, profil, návyky, inzeráty, uložené nabídky, zprávy, zablokované lidi a nahlášení. Inzerát zmizí z nabídky po 60 dnech. Účet i s daty smažete v profilu.</p>
+<h2>Pravidla</h2><p>Aplikace je pro lidi od 18 let. Uživatele neověřujeme, proto nikdy neposílejte peníze, dokud byt neuvidíte a nemáte smlouvu. Podvody a nevhodné inzeráty nahlaste přímo u inzerátu.</p></div>`);
