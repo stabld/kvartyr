@@ -1,6 +1,6 @@
 # Kvartýr
 
-Web pro mobil, kde studenti v Brně hledají pokoj nebo spolubydlící. Umí inzeráty, shodu podle návyků a kontakt přes Instagram nebo Facebook.
+Web pro mobil, kde studenti v Brně a Olomouci hledají pokoj nebo spolubydlící. Umí inzeráty, shodu podle návyků a kontakt přes Instagram nebo Facebook.
 Frontend je Vite a čistý JavaScript, účty a databázi obstará Supabase.
 
 ## Spuštění
@@ -20,6 +20,13 @@ a ověří pravidla přístupu. Existující databázi toho jména smaže.
 - Vypnout ukázkové inzeráty: smazat `VITE_SAMPLES` v `netlify.toml` (a případně `src/samples.js`).
 - V Supabase vypnout Confirm email (Authentication > Sign In / Providers > Email), jinak nové účty čekají na e-mail, který cizím lidem nepřijde.
 - Později vlastní SMTP, bez něj nejde obnovit zapomenuté heslo.
+
+## Mapa, vzdálenosti a jazyky
+
+- Mapu kreslí Leaflet nad dlaždicemi OpenStreetMap (zdarma, bez klíče, [podmínky](https://operations.osmfoundation.org/policies/tiles/)). Při velkém provozu je potřeba jiný zdroj dlaždic: adresa je v `src/map.js` a v CSP v `netlify.toml`.
+- Poloha pokoje se ukládá na tři desetinná místa, asi 100 metrů. Zaokrouhluje prohlížeč i databáze.
+- Zastávky, obchody a fakulty jsou v `public/geo`. Obnoví je `scripts/geo.py`, návod je v něm. Shrnutí pokoje se skládá z těchto dat, není v něm AI.
+- Texty se píšou česky v kódu přes `tr()`, překlady jsou v `src/texts.js`. `npm run test:lang` ohlídá, že žádný nechybí.
 
 ## Správa
 

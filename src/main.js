@@ -1,6 +1,9 @@
 import * as api from './api.js';
 import * as view from './views.js';
-import { DEFAULT_HAB, NEAR, fit, socialName } from './constants.js';
+import { CITIES, DEFAULT_HAB, areas, fit, near, socialName } from './constants.js';
+import { hasPlace, loadGeo } from './geo.js';
+import { LANGS, guessLang, lang, setLang, tr } from './i18n.js';
+import { pickPlace, showAll, showPlace } from './map.js';
 import { shrink } from './photo.js';
 import { SAMPLES } from './samples.js';
 
@@ -19,6 +22,7 @@ const store = {
 const emptyFilter = () => ({ area: '', near: '', max: '', by: '', sort: 'fit' });
 const guestProfile = () => store.get('profile', { name: '', school: '', hab: [...DEFAULT_HAB] });
 const S = {
+  city: CITIES.includes(store.get('city')) ? store.get('city') : CITIES[0],
   user: null, admin: false, listings: [], profile: guestProfile(), saved: store.get('saved', []),
   filters: { byty: emptyFilter(), lide: emptyFilter() },
   contact: { instagram: '', facebook: '' }, draft: store.get('draft', null), sentTo: null, signup: false, fold: false,
@@ -32,7 +36,7 @@ const show = (html, focus = true) => {
   app.classList.remove('swiping');
   app.innerHTML = html;
   const title = app.querySelector('h1')?.textContent;
-  document.title = title && location.hash.length > 1 && location.hash !== '#byty' ? `${title} · Kvartýr` : 'Kvartýr, studentské spolubydlení v Brně';
+  document.title = title && location.hash.length > 1 && location.hash !== '#byty' ? `${title} · Kvartýr` : tr('Kvartýr, studentské spolubydlení v Brně a Olomouci');
   if (focus) { scrollTo(0, 0); app.querySelector('h1')?.focus({ preventScroll: true }); }
 };
 const go = (hash) => (location.hash === hash ? route() : (location.hash = hash));
@@ -41,7 +45,7 @@ let toastTimer;
 let undo;
 const toast = (text, onUndo) => {
   undo = onUndo;
-  $('toast').innerHTML = `<span>${view.esc(text)}</span>${onUndo ? '<button data-undo>Vrátit</button>' : ''}`;
+  $('toast').innerHTML = `<span>${view.esc(text)}</span>${onUndo ? `<button data-undo>${tr('Vrátit')}</button>` : ''}`;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => ($('toast').innerHTML = ''), 7000);
 };
@@ -59,10 +63,10 @@ const needLogin = () => {
 function drawList(kind) {
   const f = S.filters[kind];
   const flat = kind === 'byty';
-  const all = S.listings.filter((x) => x.kind === kind && new Date(x.expires_at) > new Date());
+  const all = S.listings.filter((x) => x.kind === kind && x.city === S.city && new Date(x.expires_at) > new Date());
   const rows = all.filter((x) =>
     (!f.area || x.area === f.area) &&
-    (!f.near || (flat ? NEAR[x.area]?.includes(f.near) : x.school === f.near)) &&
+    (!f.near || (flat ? near(x.city, x.area).includes(f.near) : x.school === f.near)) &&
     (!f.max || (flat ? view.total(x) <= +f.max : x.rent >= +f.max)) &&
     (!f.by || x.available_from <= f.by));
   const mine = (x) => Number(x.owner_id === S.user?.id);
@@ -72,20 +76,52 @@ function drawList(kind) {
     price: (a, b) => (view.total(a) - view.total(b)) * (flat ? 1 : -1),
     date: (a, b) => a.available_from.localeCompare(b.available_from),
   }[f.sort]);
-  $('fold-text').textContent = view.filterText(kind, f);
+  $('fold-text').textContent = view.filterText(kind, f, S.city);
   const saved = all.filter((x) => S.saved.includes(x.id));
-  app.classList.toggle('swiping', S.view === 'karty');
-  $('fold').hidden = $('flt').hidden = S.view === 'ulozene';
-  if (S.view === 'ulozene') $('list').innerHTML = view.savedList(kind, saved, S);
-  else if (S.view === 'karty') {
+  const mode = !flat && S.view === 'mapa' ? 'seznam' : S.view;
+  app.classList.toggle('swiping', mode === 'karty');
+  $('fold').hidden = $('flt').hidden = mode === 'ulozene';
+  if (mode === 'ulozene') $('list').innerHTML = view.savedList(kind, saved, S);
+  else if (mode === 'mapa') {
+    const placed = rows.filter(hasPlace);
+    $('list').innerHTML = view.mapList(placed, rows.length - placed.length, S, saved.length);
+    drawMap(showAll($('map'), S.city, placed, (x) => view.kc(view.total(x)), view.link));
+  }
+  else if (mode === 'karty') {
     const fresh = rows.filter((x) => !mine(x) && !S.saved.includes(x.id));
     const deck = fresh.filter((x) => !S.skipped.includes(x.id));
     $('list').innerHTML = view.deck(kind, deck, S, { saved: saved.length, skipped: fresh.length - deck.length, any: rows.length > 0 });
-  } else $('list').innerHTML = view.results(kind, rows, all.length > 0, S, saved.length);
+  } else $('list').innerHTML = view.results(kind, rows, all.length > 0, { ...S, view: mode }, saved.length);
+}
+// Když mapa nejde načíst, zbytek stránky má fungovat dál.
+const drawMap = (work) => work.catch((e) => {
+  console.warn(e);
+  if ($('map')) $('map').innerHTML = `<p class="note">${tr('Mapu se nepodařilo načíst.')}</p>`;
+});
+const geo = (city) => loadGeo(city).catch((e) => console.warn(e));
+
+const setCity = (city) => {
+  S.city = city;
+  store.set('city', city);
+  S.last = null;
+  for (const f of Object.values(S.filters)) { f.area = ''; f.near = ''; }
+};
+
+function drawForm(focus = true) {
+  const d = S.draft;
+  show(view.listingForm(d), focus);
+  if (d.kind !== 'byty') return;
+  const status = () => { if (S.draft === d && $('picked')) $('picked').innerHTML = view.picked(d); };
+  drawMap(pickPlace($('pick'), $('pick-center'), d, (lat, lng) => {
+    Object.assign(d, { lat, lng });
+    store.set('draft', d);
+    status();
+  }));
+  geo(d.city).then(status);
 }
 
 const newDraft = () => ({
-  kind: 'byty', area: 'Veveří', title: '', rent: 6000, fees: 1500, dep: 12000, m2: 14, mates: 2,
+  kind: 'byty', city: S.city, area: areas(S.city)[0], lat: null, lng: null, title: '', rent: 6000, fees: 1500, dep: 12000, m2: 14, mates: 2,
   available_from: view.today(), description: '', photos: [], name: S.profile.name, age: '',
   school: S.profile.school, hab: [...S.profile.hab],
 });
@@ -99,21 +135,26 @@ async function route() {
   document.querySelectorAll('nav a').forEach((a) => (a.hash === `#${tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   try {
     if (page === 'clovek' && needLogin()) return;
-    if (page && !listing) return show(view.message('Inzerát už tu není', 'Mohl vypršet nebo ho majitel smazal.', '<a class="btn main" href="#byty">Prohlédnout pokoje</a>'));
-    if (page === 'ukazka' && listing.sample) return show(view.message('Tohle je jen ukázka', 'Inzerát je vymyšlený, takže za ním nikdo není. U skutečného se otevře profil na síti.', `<a class="btn main" href="${view.link(listing)}">Zpět na inzerát</a>`));
+    if (page && !listing) return show(view.message(tr('Inzerát už tu není'), tr('Mohl vypršet nebo ho majitel smazal.'), `<a class="btn main" href="#byty">${tr('Prohlédnout pokoje')}</a>`));
+    if (page === 'ukazka' && listing.sample) return show(view.message(tr('Tohle je jen ukázka'), tr('Inzerát je vymyšlený, takže za ním nikdo není. U skutečného se otevře profil na síti.'), `<a class="btn main" href="${view.link(listing)}">${tr('Zpět na inzerát')}</a>`));
     if (page) {
       let contact = listing.contact;
       // Kvůli chybě kontaktu se inzerát nesmí skrýt.
       if (S.user && !listing.sample && listing.owner_id !== S.user.id) contact = await api.getContact(listing.owner_id).catch((e) => console.warn(e));
-      if (mine === turn) show(view.detail(listing, S, contact ?? {}));
+      await geo(listing.city);
+      if (mine !== turn) return;
+      show(view.detail(listing, S, contact ?? {}));
+      if ($('map')) drawMap(showPlace($('map'), listing));
       return;
     }
     if (hash === 'lide' || hash === 'byty') {
       if (hash === 'lide' && needLogin()) return;
-      show(view.list(hash, S.filters[hash], S.fold));
+      await geo(S.city);
+      if (mine !== turn) return;
+      show(view.list(hash, S.filters[hash], S.fold, S.city));
       return drawList(hash);
     }
-    if (hash === 'pridat') { if (needLogin()) return; S.draft = { ...S.contact, ...(S.draft ?? newDraft()) }; return show(view.listingForm(S.draft)); }
+    if (hash === 'pridat') { if (needLogin()) return; S.draft = { ...S.contact, ...newDraft(), ...S.draft }; return drawForm(); }
     if (hash === 'sprava' && S.admin) {
       show(view.loading(), false);
       const reports = await api.getReports();
@@ -128,7 +169,7 @@ async function route() {
     go('#byty');
   } catch (e) {
     console.error(e);
-    if (mine === turn) show(view.message('Nepodařilo se načíst', api.explain(e), '<button class="main" data-retry>Zkusit znovu</button>'));
+    if (mine === turn) show(view.message(tr('Nepodařilo se načíst'), api.explain(e), `<button class="main" data-retry>${tr('Zkusit znovu')}</button>`));
   }
 }
 
@@ -223,7 +264,7 @@ async function toggleSaved(id, button) {
   const apply = (value) => {
     S.saved = value ? [...S.saved, id] : S.saved.filter((x) => x !== id);
     button?.setAttribute('aria-pressed', value);
-    if (button && 'text' in button.dataset) button.textContent = value ? 'Uloženo' : 'Uložit na později';
+    if (button && 'text' in button.dataset) button.textContent = value ? tr('Uloženo') : tr('Uložit na později');
     // Ukázky nejsou v databázi, pamatuje si je jen prohlížeč.
     store.set('saved', S.user ? S.saved.filter(isSample) : S.saved);
   };
@@ -237,9 +278,9 @@ async function toggleSaved(id, button) {
 async function saveContact(values, publishing = false) {
   const next = { instagram: socialName('instagram', values.instagram ?? ''), facebook: socialName('facebook', values.facebook ?? '') };
   const bad = Object.keys(next).find((k) => next[k] === null);
-  if (bad) { toast(bad === 'instagram' ? 'Instagram: vlož odkaz na profil nebo jméno účtu.' : 'Facebook: vlož odkaz na svůj profil.'); return false; }
+  if (bad) { toast(bad === 'instagram' ? tr('Instagram: vlož odkaz na profil nebo jméno účtu.') : tr('Facebook: vlož odkaz na svůj profil.')); return false; }
   const listed = publishing || S.listings.some((x) => x.owner_id === S.user.id);
-  if (listed && !next.instagram && !next.facebook) { toast('Přidej Instagram nebo Facebook, jinak se ti nikdo neozve.'); return false; }
+  if (listed && !next.instagram && !next.facebook) { toast(tr('Přidej Instagram nebo Facebook, jinak se ti nikdo neozve.')); return false; }
   if (next.instagram === S.contact.instagram && next.facebook === S.contact.facebook) return true;
   const saved = await attempt(() => api.saveContact({ user_id: S.user.id, ...next }));
   if (saved) S.contact = saved;
@@ -250,7 +291,7 @@ let uploading = false;
 async function addPhotos(files) {
   const d = S.draft;
   const free = 5 - (d.photos ?? []).length;
-  if (files.length > free) toast('Fotek může být nejvýš pět.');
+  if (files.length > free) toast(tr('Fotek může být nejvýš pět.'));
   uploading = true;
   for (const file of files.slice(0, free)) {
     drawPhotos();
@@ -279,19 +320,24 @@ async function publish() {
   const d = S.draft;
   const flat = d.kind === 'byty';
   const row = {
-    id: d.id, kind: d.kind, area: d.area, rent: +d.rent, available_from: d.available_from,
+    id: d.id, kind: d.kind, city: d.city, area: d.area, lat: flat ? d.lat : null, lng: flat ? d.lng : null, rent: +d.rent, available_from: d.available_from,
     description: d.description.trim(), name: d.name.trim(), hab: d.hab,
     fees: flat ? +d.fees : 0, dep: flat ? +d.dep : 0, m2: flat ? +d.m2 : null, mates: flat ? +d.mates : null,
     photos: flat ? d.photos ?? [] : [],
     title: flat ? d.title.trim() || `Volný pokoj, ${d.area}` : '',
     age: +d.age, school: d.school,
   };
-  if (!row.name) return toast('Vyplň jméno.');
-  if (uploading) return toast('Počkej, až se fotky nahrají.');
+  if (!row.name) return toast(tr('Vyplň jméno.'));
+  if (uploading) return toast(tr('Počkej, až se fotky nahrají.'));
+  if (flat && !hasPlace(row)) {
+    $('place').scrollIntoView({ block: 'center' });
+    $('pick-center').focus({ preventScroll: true });
+    return toast(tr('Označ na mapě, kde pokoj je.'));
+  }
   if (flat && !row.photos.length) {
     $('photos').scrollIntoView({ block: 'center' });
     $('photo-input').focus({ preventScroll: true });
-    return toast('Přidej aspoň jednu fotku pokoje.');
+    return toast(tr('Přidej aspoň jednu fotku pokoje.'));
   }
   const before = S.listings.find((x) => x.id === d.id)?.photos ?? [];
   if (!(await saveContact(d, true))) return;
@@ -303,7 +349,7 @@ async function publish() {
   store.set('draft', null);
   if (!S.profile.name) { [S.profile.name] = view.people(row); flushProfile(); }
   go(view.link(saved));
-  toast(d.id ? 'Změny jsou uložené.' : 'Inzerát je zveřejněný.');
+  toast(d.id ? tr('Změny jsou uložené.') : tr('Inzerát je zveřejněný.'));
 }
 
 async function removeListing(id) {
@@ -312,7 +358,7 @@ async function removeListing(id) {
   S.listings = S.listings.filter((x) => x.id !== id);
   go(`#${listing.kind}`);
   setTimeout(() => dropPhotos(listing.photos ?? []), 8000); // Až nejde vrátit.
-  toast('Inzerát je smazaný.', async () => {
+  toast(tr('Inzerát je smazaný.'), async () => {
     const { created_at, expires_at, owner_id, ...row } = listing;
     const { id: _, ...fresh } = row;
     const back = await attempt(() => api.saveListing(fresh));
@@ -325,9 +371,14 @@ document.addEventListener('click', async (e) => {
   if (!b) return;
   const d = b.dataset;
   if (d.save) toggleSaved(d.save, b);
-  else if (d.reset) { S.filters[d.reset] = emptyFilter(); show(view.list(d.reset, S.filters[d.reset], S.fold)); drawList(d.reset); }
+  else if (d.reset) { S.filters[d.reset] = emptyFilter(); show(view.list(d.reset, S.filters[d.reset], S.fold, S.city)); drawList(d.reset); }
   else if (d.edit) { S.draft = { ...S.listings.find((x) => x.id === d.edit) }; S.draft.hab = [...S.draft.hab]; go('#pridat'); }
   else if (d.del) removeListing(d.del);
+  else if (d.city) {
+    setCity(d.city);
+    if ($('flt')) await route(); else show(view.intro(S.intro.step, S), false);
+    document.querySelector(`[data-city="${d.city}"]`)?.focus();
+  }
   else if (d.view) { setView(d.view); const k = $('flt').dataset.k; drawList(k); document.querySelector(`[data-view="${d.view}"]`)?.focus(); }
   else if ('like' in d) decide(true);
   else if ('skip' in d) decide(false);
@@ -339,18 +390,18 @@ document.addEventListener('click', async (e) => {
     const listing = S.listings.find((x) => x.id === d.share);
     const url = location.origin + location.pathname + view.link(listing);
     if (navigator.share) navigator.share({ title: listing.title || listing.name, url }).catch(() => {});
-    else if (await attempt(async () => { await navigator.clipboard.writeText(url); return true; })) toast('Odkaz je zkopírovaný.');
+    else if (await attempt(async () => { await navigator.clipboard.writeText(url); return true; })) toast(tr('Odkaz je zkopírovaný.'));
   }
   else if (d.unphoto) { S.draft.photos = S.draft.photos.filter((p) => p !== d.unphoto); store.set('draft', S.draft); drawPhotos(); }
   else if (d.cover) { S.draft.photos = [d.cover, ...S.draft.photos.filter((p) => p !== d.cover)]; store.set('draft', S.draft); drawPhotos(); }
-  else if (d.keep) { if (await attempt(async () => { await api.clearReports(d.keep); return true; })) { toast('Inzerát zůstává.'); route(); } }
+  else if (d.keep) { if (await attempt(async () => { await api.clearReports(d.keep); return true; })) { toast(tr('Inzerát zůstává.')); route(); } }
   else if (d.ban) {
-    if (!('sure' in d)) { d.sure = ''; b.textContent = 'Opravdu smazat'; return; }
+    if (!('sure' in d)) { d.sure = ''; b.textContent = tr('Opravdu smazat'); return; }
     const listing = S.listings.find((x) => x.id === d.ban);
     if (await attempt(async () => { await api.deleteListing(d.ban); return true; })) {
       S.listings = S.listings.filter((x) => x.id !== d.ban);
       dropPhotos(listing?.photos ?? []);
-      toast('Inzerát je smazaný.');
+      toast(tr('Inzerát je smazaný.'));
       route();
     }
   }
@@ -363,13 +414,13 @@ document.addEventListener('click', async (e) => {
   else if ('clear' in d) {
     const old = S.draft;
     S.draft = null; store.set('draft', null); route();
-    toast('Formulář je prázdný.', () => { S.draft = old; go('#pridat'); });
+    toast(tr('Formulář je prázdný.'), () => { S.draft = old; go('#pridat'); });
   }
   else if (d.report) {
-    try { await api.report(d.report, d.reason); toast('Děkujeme, inzerát je nahlášený.'); }
+    try { await api.report(d.report, d.reason); toast(tr('Děkujeme, inzerát je nahlášený.')); }
     catch (err) {
-      if (!S.user) { store.set('next', location.hash); go('#prihlaseni'); toast('Pro nahlášení se přihlas.'); }
-      else toast(err?.code === '23505' ? 'Tento inzerát už máš nahlášený.' : api.explain(err));
+      if (!S.user) { store.set('next', location.hash); go('#prihlaseni'); toast(tr('Pro nahlášení se přihlas.')); }
+      else toast(err?.code === '23505' ? tr('Tento inzerát už máš nahlášený.') : api.explain(err));
     }
   }
   else if ('signout' in d) { if (profileTimer) await flushProfile(); await api.signOut(); }
@@ -378,7 +429,7 @@ document.addEventListener('click', async (e) => {
     if (await attempt(async () => {
       const files = await api.listPhotos(S.user.id);
       if (files.length) await api.removePhotos(files.map((f) => f.path));
-      await api.deleteAccount(); return true; })) { await api.signOut(); toast('Účet je smazaný.'); }
+      await api.deleteAccount(); return true; })) { await api.signOut(); toast(tr('Účet je smazaný.')); }
   }
   else if ('login' in d) { store.set('next', location.hash); go('#prihlaseni'); }
   else if ('mode' in d) {
@@ -408,7 +459,9 @@ document.addEventListener('input', (e) => {
     if (h) S.draft.hab[h[1]] = +value;
     else S.draft[t.name] = value;
     store.set('draft', S.draft);
-    if (t.name === 'kind') { show(view.listingForm(S.draft), false); $(`kind-${value}`).focus(); }
+    if (t.name === 'kind') { drawForm(false); $(`kind-${value}`).focus(); }
+    if (t.name === 'city') { Object.assign(S.draft, { area: areas(value)[0], lat: null, lng: null }); store.set('draft', S.draft); drawForm(false); $(`city-${value}`).focus(); }
+    if (t.name === 'area' && S.draft.kind === 'byty' && !hasPlace(S.draft)) { drawForm(false); $('f-area').focus(); }
   }
   if (form === 'prof' && !(t.name in S.contact)) {
     const h = t.name.match(/^ph(\d)$/);
@@ -427,7 +480,7 @@ document.addEventListener('change', async (e) => {
   if (await saveContact({ instagram: t.form.instagram.value, facebook: t.form.facebook.value })) {
     t.form.instagram.value = S.contact.instagram;
     t.form.facebook.value = S.contact.facebook;
-    toast('Kontakt je uložený.');
+    toast(tr('Kontakt je uložený.'));
   }
 });
 
@@ -443,7 +496,7 @@ document.addEventListener('submit', async (e) => {
     const inside = await attempt(async () => (S.signup ? api.signUp(email, form.password.value) : (await api.signIn(email, form.password.value), true)));
     if (inside === false) { S.sentTo = email; show(view.login(email)); }
   }
-  if (form.id === 'pass' && await attempt(async () => { await api.setPassword(form.password.value); return true; })) { form.reset(); toast('Heslo je uložené.'); }
+  if (form.id === 'pass' && await attempt(async () => { await api.setPassword(form.password.value); return true; })) { form.reset(); toast(tr('Heslo je uložené.')); }
   if (button) button.disabled = false;
 });
 
@@ -473,7 +526,7 @@ async function load() {
     else { S.admin = false; S.contact = { instagram: '', facebook: '' }; S.profile = guestProfile(); S.saved = store.get('saved', []); }
   } catch (e) {
     console.error(e);
-    return show(view.message('Nepodařilo se načíst', api.explain(e), '<button class="main" data-retry>Zkusit znovu</button>'));
+    return show(view.message(tr('Nepodařilo se načíst'), api.explain(e), `<button class="main" data-retry>${tr('Zkusit znovu')}</button>`));
   }
   const next = S.user && store.get('next', null);
   if (next) { store.set('next', null); if (location.hash !== next) { location.hash = next; return; } }
@@ -482,8 +535,23 @@ async function load() {
   if (S.user) tidyPhotos().catch((e) => console.warn(e));
 }
 
+// Texty v index.html, které nepatří žádné obrazovce.
+const staticTexts = () => {
+  document.querySelectorAll('[data-t]').forEach((el) => (el.textContent = tr(el.dataset.t)));
+  document.querySelector('nav').setAttribute('aria-label', tr('Hlavní'));
+  $('lang').setAttribute('aria-label', tr('Jazyk'));
+  $('lang').value = lang;
+};
+const useLang = async (code) => {
+  await setLang(code).catch((e) => console.error(e));
+  staticTexts();
+};
+$('lang').innerHTML = LANGS.map(([k, name]) => `<option value="${k}">${name}</option>`).join('');
+$('lang').addEventListener('change', async (e) => { store.set('lang', e.target.value); await useLang(e.target.value); route(); });
+await useLang(store.get('lang') ?? guessLang());
+
 if (!api.configured) {
-  show(view.message('Aplikace se připravuje', 'Chybí připojení k databázi. Nastavte VITE_SUPABASE_URL a VITE_SUPABASE_ANON_KEY.'));
+  show(view.message(tr('Aplikace se připravuje'), 'Chybí připojení k databázi. Nastavte VITE_SUPABASE_URL a VITE_SUPABASE_ANON_KEY.'));
 } else {
   addEventListener('hashchange', route);
   let started = false;

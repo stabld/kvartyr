@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { tr } from './i18n.js';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -6,7 +7,7 @@ export const configured = Boolean(url && key);
 // Implicitní přihlášení funguje, i když e-mail otevře odkaz v jiném prohlížeči.
 export const sb = configured ? createClient(url, key, { auth: { flowType: 'implicit' } }) : null;
 
-const MESSAGES = {
+export const MESSAGES = {
   too_many_listings: 'Můžeš mít nejvýš 10 inzerátů. Nejdřív nějaký smaž.',
   'Invalid login credentials': 'E-mail nebo heslo nesedí.',
   'already registered': 'Tenhle e-mail už účet má. Přihlas se.',
@@ -19,7 +20,7 @@ const MESSAGES = {
 export const explain = (e) => {
   const text = String(e?.message ?? e);
   const hit = Object.keys(MESSAGES).find((k) => text.includes(k));
-  return hit ? MESSAGES[hit] : 'Něco se nepovedlo. Zkontroluj připojení a zkus to znovu.';
+  return hit ? tr(MESSAGES[hit]) : tr('Něco se nepovedlo. Zkontroluj připojení a zkus to znovu.');
 };
 
 const run = async (query) => {

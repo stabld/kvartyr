@@ -1,25 +1,49 @@
-export const SCHOOLS = ['MU', 'VUT', 'MENDELU', 'VETUNI', 'JAMU', 'UNOB'];
+export const CITIES = ['Brno', 'Olomouc'];
 export const NO_SCHOOL = 'Jiná nebo nestuduji';
 
-// Orientační přiřazení škol ke čtvrtím podle adres fakult (portal.studyin.cz, 2026-12).
-export const NEAR = {
-  'Střed': ['MU', 'JAMU', 'VUT'],
-  'Staré Brno': ['MU', 'VUT'],
-  'Veveří': ['MU', 'VUT', 'UNOB'],
-  'Ponava': ['MU', 'VUT', 'VETUNI'],
-  'Královo Pole': ['VUT', 'VETUNI', 'MU'],
-  'Žabovřesky': ['VUT', 'VETUNI', 'MU'],
-  'Černá Pole': ['MENDELU', 'MU'],
-  'Husovice': ['MENDELU'],
-  'Lesná': ['MENDELU'],
-  'Bohunice': ['MU'],
-  'Starý Lískovec': ['MU'],
-  'Nový Lískovec': ['MU'],
-  'Bystrc': [],
-  'Židenice': [],
-  'Líšeň': [],
+// Čtvrť: [školy poblízku, střed čtvrti na mapě]. Školy podle adres fakult, středy z Overture Maps (2026-12).
+const PLACES = {
+  Brno: {
+    'Střed': [['MU', 'JAMU', 'VUT'], 49.195, 16.608],
+    'Staré Brno': [['MU', 'VUT'], 49.188, 16.599],
+    'Veveří': [['MU', 'VUT', 'UNOB'], 49.202, 16.595],
+    'Ponava': [['MU', 'VUT', 'VETUNI'], 49.212, 16.597],
+    'Královo Pole': [['VUT', 'VETUNI', 'MU'], 49.227, 16.592],
+    'Žabovřesky': [['VUT', 'VETUNI', 'MU'], 49.214, 16.579],
+    'Černá Pole': [['MENDELU', 'MU'], 49.208, 16.614],
+    'Husovice': [['MENDELU'], 49.212, 16.631],
+    'Lesná': [['MENDELU'], 49.226, 16.627],
+    'Bohunice': [['MU'], 49.170, 16.579],
+    'Starý Lískovec': [['MU'], 49.170, 16.561],
+    'Nový Lískovec': [['MU'], 49.182, 16.561],
+    'Bystrc': [[], 49.226, 16.530],
+    'Židenice': [[], 49.198, 16.644],
+    'Líšeň': [[], 49.208, 16.687],
+  },
+  Olomouc: {
+    'Centrum': [['UP'], 49.594, 17.252],
+    'Nová Ulice': [['UP'], 49.584, 17.234],
+    'Tabulový Vrch': [['UP'], 49.589, 17.232],
+    'Neředín': [['UP'], 49.591, 17.221],
+    'Hejčín': [['UP'], 49.604, 17.235],
+    'Řepčín': [[], 49.608, 17.233],
+    'Lazce': [['UP'], 49.604, 17.256],
+    'Klášterní Hradisko': [['UP'], 49.607, 17.264],
+    'Bělidla': [['UP'], 49.598, 17.282],
+    'Hodolany': [['UP'], 49.593, 17.284],
+    'Nový Svět': [['UP'], 49.580, 17.275],
+    'Povel': [['UP'], 49.579, 17.245],
+    'Nové Sady': [[], 49.574, 17.258],
+    'Slavonín': [[], 49.569, 17.236],
+    'Holice': [[], 49.573, 17.297],
+    'Chválkovice': [[], 49.611, 17.289],
+  },
 };
-export const AREAS = Object.keys(NEAR);
+export const SCHOOLS = { Brno: ['MU', 'VUT', 'MENDELU', 'VETUNI', 'JAMU', 'UNOB'], Olomouc: ['UP'] };
+export const ALL_SCHOOLS = Object.values(SCHOOLS).flat();
+export const areas = (city) => Object.keys(PLACES[city]);
+export const near = (city, area) => PLACES[city]?.[area]?.[0] ?? [];
+export const areaCenter = (city, area) => (PLACES[city][area] ?? Object.values(PLACES[city])[0]).slice(1);
 
 // [název, váha ve shodě, tři možnosti]
 export const HABITS = [

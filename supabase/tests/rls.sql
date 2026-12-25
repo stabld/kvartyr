@@ -28,6 +28,12 @@ select pg_temp.fails($$insert into listings (kind, area, rent, available_from, n
 select pg_temp.fails($$insert into listings (kind, area, rent, available_from, name, age, hab)
   values ('lide','Veveří',1,'2027-02-01','x',20,'{1,1,1,0,9}')$$, 'neplatné návyky');
 
+update listings set lat = 49.21049, lng = 16.59951 where id = :'flat';
+select pg_temp.ok(lat = 49.210 and lng = 16.600 and city = 'Brno', 'poloha se zaokrouhlí') from listings where id = :'flat';
+select pg_temp.fails($$update listings set lat = 50.08, lng = 14.42$$, 'poloha mimo město');
+select pg_temp.fails($$update listings set lat = null$$, 'půlka polohy');
+select pg_temp.fails($$update listings set city = 'Praha', lat = null, lng = null$$, 'neznámé město');
+
 select pg_temp.login(:'b');
 insert into profiles (id, name) values (:'b', 'Radek');
 insert into listings (kind, area, rent, available_from, name, age, hab)
