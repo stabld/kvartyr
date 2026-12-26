@@ -28,6 +28,12 @@ a ověří pravidla přístupu. Existující databázi toho jména smaže.
 - Zastávky, obchody a fakulty jsou v `public/geo`. Obnoví je `scripts/geo.py`, návod je v něm. Shrnutí pokoje se skládá z těchto dat, není v něm AI.
 - Texty se píšou česky v kódu přes `tr()`, překlady jsou v `src/texts.js`. `npm run test:lang` ohlídá, že žádný nechybí.
 
+## Obnova hesla
+
+- `#zapomenute-heslo` pošle odkaz, `#obnova-<kód>` nebo `#nove-heslo` nastaví nové heslo. Ostatní zařízení se přitom odhlásí.
+- Bez vlastního SMTP (Supabase, Authentication > Emails > SMTP Settings) dojde e-mail jen členům týmu v Supabase.
+- Po zapnutí SMTP vložte `supabase/templates/recovery.html` do šablony Reset Password (Authentication > Emails). Funguje i výchozí šablona, ale její odkaz může spotřebovat antivirová kontrola pošty.
+
 ## Správa
 
 Kdo je v tabulce `admins`, vidí v profilu odkaz Nahlášené inzeráty. Po třech nahlášeních se inzerát sám skryje.

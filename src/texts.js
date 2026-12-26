@@ -322,7 +322,16 @@ export default {
   'Založením účtu souhlasíš s <a href="#soukromi">pravidly</a> a potvrzuješ, že je ti aspoň 18 let.': ['By creating an account you agree to the <a href="#soukromi">rules</a> and confirm you are at least 18.', 'Založením účtu súhlasíš s <a href="#soukromi">pravidlami</a> a potvrdzuješ, že máš aspoň 18 rokov.', 'Створюючи акаунт, ти погоджуєшся з <a href="#soukromi">правилами</a> й підтверджуєш, що тобі є 18 років.'],
   'Už mám účet': ['I already have an account', 'Už mám účet', 'Я вже маю акаунт'],
   'Založit nový účet': ['Create a new account', 'Založiť nový účet', 'Створити новий акаунт'],
-  'Přihlásit odkazem z e-mailu': ['Sign in with an e-mail link', 'Prihlásiť odkazom z e-mailu', 'Увійти за посиланням із пошти'],
+  'Zapomenuté heslo': ['Forgot password', 'Zabudnuté heslo', 'Забули пароль'],
+  'Pošleme ti odkaz, přes který si nastavíš nové.': ['We will send you a link to set a new one.', 'Pošleme ti odkaz, cez ktorý si nastavíš nové.', 'Ми надішлемо посилання, за яким ти встановиш новий.'],
+  'Poslat odkaz': ['Send link', 'Poslať odkaz', 'Надіслати посилання'],
+  'Poslat znovu': ['Send again', 'Poslať znova', 'Надіслати ще раз'],
+  'Poslat nový odkaz': ['Send a new link', 'Poslať nový odkaz', 'Надіслати нове посилання'],
+  'Pokud má {email} u nás účet, přijde na něj odkaz pro nové heslo. Když nedorazí, zkontroluj spam.': ['If {email} has an account here, a link for a new password will arrive. If it does not, check your spam.', 'Ak má {email} u nás účet, príde naň odkaz na nové heslo. Ak nedorazí, skontroluj spam.', 'Якщо {email} має в нас акаунт, на нього прийде посилання для нового пароля. Якщо лист не прийде, перевір спам.'],
+  'Odkaz už neplatí': ['The link is no longer valid', 'Odkaz už neplatí', 'Посилання вже недійсне'],
+  'Každý odkaz funguje jen jednou a jen chvíli. Pošli si nový.': ['Each link works only once and only for a while. Send yourself a new one.', 'Každý odkaz funguje iba raz a iba chvíľu. Pošli si nový.', 'Кожне посилання працює лише раз і недовго. Надішли собі нове.'],
+  'Odkaz už neplatí. Pošli si nový.': ['The link is no longer valid. Send yourself a new one.', 'Odkaz už neplatí. Pošli si nový.', 'Посилання вже недійсне. Надішли собі нове.'],
+  'Další odkaz můžeš poslat až za minutu.': ['You can send another link in a minute.', 'Ďalší odkaz môžeš poslať až o minútu.', 'Наступне посилання можна надіслати за хвилину.'],
 
   // Pravidla a patička
   'Naprivátě, studentské spolubydlení v Brně a Olomouci': ['Naprivátě, student flatsharing in Brno and Olomouc', 'Naprivátě, študentské spolubývanie v Brne a Olomouci', 'Naprivátě, спільне житло для студентів у Брно та Оломоуці'],

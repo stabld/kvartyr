@@ -25,7 +25,7 @@ const S = {
   city: CITIES.includes(store.get('city')) ? store.get('city') : CITIES[0],
   user: null, admin: false, listings: [], profile: guestProfile(), saved: store.get('saved', []),
   filters: { byty: emptyFilter(), lide: emptyFilter() },
-  contact: { instagram: '', facebook: '' }, draft: store.get('draft', null), sentTo: null, signup: false, fold: false,
+  contact: { instagram: '', facebook: '' }, draft: store.get('draft', null), sentTo: null, resetTo: null, email: '', recover: false, signup: false, fold: false,
   view: store.get('view', 'seznam'), skipped: store.get('skipped', []), last: null, intro: { step: 0, kind: 'byty' },
 };
 
@@ -126,6 +126,20 @@ const newDraft = () => ({
   school: S.profile.school, hab: [...S.profile.hab],
 });
 
+// Odkaz z e-mailu. Kód se použije až při uložení hesla, takže ho nespotřebuje kontrola odkazů v poště.
+const RESET = /^obnova-([\w-]{20,})$/;
+async function saveNewPassword(password) {
+  const token = location.hash.slice(1).match(RESET)?.[1];
+  if (token) {
+    S.recover = true;
+    await api.useReset(token);
+    history.replaceState(null, '', '#nove-heslo');
+  }
+  await api.setPassword(password);
+  S.recover = false;
+  await api.signOutOthers();
+}
+
 async function route() {
   const mine = ++turn;
   const hash = location.hash.slice(1) || 'byty';
@@ -164,6 +178,9 @@ async function route() {
     if (hash === 'profil') return show(view.profile(S));
     if (hash === 'smazat-ucet' && S.user) return show(view.confirmDelete());
     if (hash === 'prihlaseni') return S.user ? go('#profil') : show(view.login(S.sentTo, S.signup));
+    if (hash === 'zapomenute-heslo') return show(view.forgot(S.resetTo, S.email));
+    if (RESET.test(hash) || (hash === 'nove-heslo' && S.user)) return show(view.newPassword());
+    if (hash === 'nove-heslo' || /(^|&)error_code=/.test(hash)) return show(view.badLink());
     if (hash === 'uvod') return show(view.intro(S.intro.step, S));
     if (hash === 'soukromi') return show(view.rules());
     go('#byty');
@@ -438,13 +455,7 @@ document.addEventListener('click', async (e) => {
     show(view.login(null, S.signup));
     $('l-email').value = email;
   }
-  else if ('link' in d) {
-    const field = $('l-email');
-    if (!field.reportValidity()) return;
-    const email = field.value.trim();
-    if (await attempt(async () => { await api.sendLink(email); return true; })) { S.sentTo = email; show(view.login(email)); }
-  }
-  else if ('again' in d) { S.sentTo = null; route(); }
+  else if ('again' in d) { S.sentTo = S.resetTo = null; route(); }
   else if ('retry' in d) load();
 });
 
@@ -453,6 +464,7 @@ document.addEventListener('input', (e) => {
   if (t.type === 'file') return;
   const form = t.form?.id;
   const value = t.type === 'checkbox' ? t.checked : t.value;
+  if (t.id === 'l-email') S.email = t.value.trim();
   if (form === 'flt') { const k = t.form.dataset.k; S.filters[k][t.name] = value; drawList(k); }
   if (form === 'add') {
     const h = t.name.match(/^fh(\d)$/);
@@ -496,6 +508,16 @@ document.addEventListener('submit', async (e) => {
     const inside = await attempt(async () => (S.signup ? api.signUp(email, form.password.value) : (await api.signIn(email, form.password.value), true)));
     if (inside === false) { S.sentTo = email; show(view.login(email)); }
   }
+  if (form.id === 'forgot') {
+    const email = form.email.value.trim();
+    if (await attempt(async () => { await api.sendReset(email); return true; })) { S.resetTo = email; route(); }
+  }
+  if (form.id === 'reset' && await attempt(async () => { await saveNewPassword(form.password.value); return true; })) {
+    const next = store.get('next', null);
+    store.set('next', null);
+    go(next ?? '#profil');
+    toast(tr('Heslo je uložené.'));
+  }
   if (form.id === 'pass' && await attempt(async () => { await api.setPassword(form.password.value); return true; })) { form.reset(); toast(tr('Heslo je uložené.')); }
   if (button) button.disabled = false;
 });
@@ -528,7 +550,8 @@ async function load() {
     console.error(e);
     return show(view.message(tr('Nepodařilo se načíst'), api.explain(e), `<button class="main" data-retry>${tr('Zkusit znovu')}</button>`));
   }
-  const next = S.user && store.get('next', null);
+  if (S.user && S.recover) history.replaceState(null, '', '#nove-heslo');
+  const next = S.user && !S.recover && store.get('next', null);
   if (next) { store.set('next', null); if (location.hash !== next) { location.hash = next; return; } }
   if (!location.hash.slice(1) && !store.get('intro', false)) { history.replaceState(null, '', '#uvod'); S.intro.step = 0; }
   await route();
@@ -557,7 +580,9 @@ if (!api.configured) {
   let started = false;
   api.sb.auth.onAuthStateChange((event, session) => {
     const changed = (session?.user.id ?? null) !== (S.user?.id ?? null);
-    if (started && !changed) return;
+    // Odkaz z výchozího e-mailu Supabase přihlásí a rovnou žádá nové heslo.
+    if (event === 'PASSWORD_RECOVERY') S.recover = true;
+    if (started && !changed) { if (event === 'PASSWORD_RECOVERY') setTimeout(() => go('#nove-heslo'), 0); return; }
     started = true;
     S.user = session?.user ?? null;
     if (event === 'SIGNED_OUT') {

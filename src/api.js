@@ -16,6 +16,8 @@ export const MESSAGES = {
   'already registered': 'Tenhle e-mail už účet má. Přihlas se.',
   'should be different': 'Tohle heslo už máš nastavené.',
   'not authorized': 'Na tuhle adresu teď odkaz poslat nejde.',
+  'security purposes': 'Další odkaz můžeš poslat až za minutu.',
+  'Email link is invalid': 'Odkaz už neplatí. Pošli si nový.',
   bad_photo: 'Tuhle fotku nejde načíst. Zkus jinou, nejlépe JPG nebo PNG.',
   'row-level security': 'Tohle teď nejde uložit. Zkus se odhlásit a znovu přihlásit.',
   rate: 'Příliš mnoho pokusů. Zkus to za chvíli.',
@@ -36,8 +38,9 @@ export const signIn = (email, password) => run(sb.auth.signInWithPassword({ emai
 // Bez přihlášení v odpovědi čeká účet na potvrzení e-mailu.
 export const signUp = async (email, password) => Boolean((await run(sb.auth.signUp({ email, password }))).session);
 export const setPassword = (password) => run(sb.auth.updateUser({ password }));
-export const sendLink = (email) =>
-  run(sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } }));
+export const sendReset = (email) => run(sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }));
+export const useReset = (token_hash) => run(sb.auth.verifyOtp({ type: 'recovery', token_hash }));
+export const signOutOthers = () => sb.auth.signOut({ scope: 'others' });
 export const signOut = () => sb.auth.signOut();
 
 export const getListings = () =>

@@ -265,7 +265,16 @@ export const login = (sent, signup) => sent
 <label>${signup ? tr('Heslo (aspoň 8 znaků)') : tr('Heslo')}<input id="l-password" name="password" type="password" required ${signup ? 'minlength="8" autocomplete="new-password"' : 'autocomplete="current-password"'}></label>
 <button class="main">${signup ? tr('Založit účet') : tr('Přihlásit')}</button>
 ${signup ? `<p class="note">${tr('Založením účtu souhlasíš s <a href="#soukromi">pravidly</a> a potvrzuješ, že je ti aspoň 18 let.')}</p>` : ''}
-<div class="acts"><button type="button" data-mode>${signup ? tr('Už mám účet') : tr('Založit nový účet')}</button>${signup ? '' : `<button type="button" data-link>${tr('Přihlásit odkazem z e-mailu')}</button>`}</div></form>`);
+<div class="acts"><button type="button" data-mode>${signup ? tr('Už mám účet') : tr('Založit nový účet')}</button>${signup ? '' : `<a class="btn" href="#zapomenute-heslo">${tr('Zapomenuté heslo')}</a>`}</div></form>`);
+
+export const forgot = (sent, email) => sent
+  ? message(tr('Podívej se do e-mailu'), tr('Pokud má {email} u nás účet, přijde na něj odkaz pro nové heslo. Když nedorazí, zkontroluj spam.', { email: sent }), `<button data-again>${tr('Poslat znovu')}</button>`)
+  : top(tr('Zapomenuté heslo'), tr('Pošleme ti odkaz, přes který si nastavíš nové.')) + body(`<form class="f" id="forgot" style="max-width:420px"><label>${tr('E-mail')}<input id="r-email" name="email" type="email" required autocomplete="email" inputmode="email" value="${esc(email)}"></label>
+<button class="main">${tr('Poslat odkaz')}</button><div class="acts"><a class="btn" href="#prihlaseni">${tr('Zpět na přihlášení')}</a></div></form>`);
+export const newPassword = () =>
+  top(tr('Nastavit nové heslo')) + body(`<form class="f" id="reset" style="max-width:420px"><label>${tr('Nové heslo (aspoň 8 znaků)')}<input id="r-password" name="password" type="password" required minlength="8" autocomplete="new-password"></label><button class="main">${tr('Uložit heslo')}</button></form>`);
+export const badLink = () =>
+  message(tr('Odkaz už neplatí'), tr('Každý odkaz funguje jen jednou a jen chvíli. Pošli si nový.'), `<a class="btn main" href="#zapomenute-heslo">${tr('Poslat nový odkaz')}</a>`);
 
 export const rules = () => body(`<div class="prose"><h1 tabindex="-1">${tr('Soukromí a pravidla')}</h1>
 <h2>${tr('Co je vidět ostatním')}</h2><p>${tr('Inzeráty na pokoje vidí každý. Inzeráty lidí, kteří hledají bydlení, vidí jen přihlášení. Tvůj e-mail ostatním neukazujeme. Instagram a Facebook vidí jen přihlášení, a jen dokud máš platný inzerát.')}</p>
