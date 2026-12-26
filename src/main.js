@@ -140,7 +140,7 @@ async function route() {
     if (page) {
       let contact = listing.contact;
       // Kvůli chybě kontaktu se inzerát nesmí skrýt.
-      if (S.user && !listing.sample && listing.owner_id !== S.user.id) contact = await api.getContact(listing.owner_id).catch((e) => console.warn(e));
+      if (S.user && !listing.sample && listing.owner_id !== S.user.id) contact = await api.getListingContact(id).catch((e) => { console.warn(e); return { limited: String(e?.message).includes('too_many_contacts') }; });
       await geo(listing.city);
       if (mine !== turn) return;
       show(view.detail(listing, S, contact ?? {}));

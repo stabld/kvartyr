@@ -165,7 +165,7 @@ const contactButtons = (x, S, contact) => {
   if (!S.user && !x.sample) return `<button class="main" data-login>${tr('Přihlásit a zobrazit kontakt')}</button>`;
   const nets = NETS.filter(([k]) => contact[k]);
   return nets.map(([k, t], i) => `<a class="btn${i ? '' : ' main'}" ${x.sample ? `href="#ukazka-${x.id}"` : `href="${esc(socialLink(k, contact[k]))}" target="_blank" rel="noopener noreferrer"`}>${tr(t)}</a>`).join('')
-    || `<p class="note">${tr('Kontakt se nepodařilo najít. Zkus to později.')}</p>`;
+    || `<p class="note">${contact.limited ? tr('Dnes už sis zobrazil/a hodně kontaktů. Další uvidíš zítra.') : tr('Kontakt se nepodařilo najít. Zkus to později.')}</p>`;
 };
 const contactFields = (c, prefix) => `<div class="row"><label>Instagram<input id="${prefix}-instagram" name="instagram" value="${esc(c.instagram)}" maxlength="200" placeholder="${tr('jméno účtu nebo odkaz')}" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
 <label>Facebook<input id="${prefix}-facebook" name="facebook" value="${esc(c.facebook)}" maxlength="300" placeholder="${tr('odkaz na profil')}" autocapitalize="none" autocomplete="off" spellcheck="false"></label></div>
@@ -269,7 +269,7 @@ ${signup ? `<p class="note">${tr('Založením účtu souhlasíš s <a href="#sou
 
 export const rules = () => body(`<div class="prose"><h1 tabindex="-1">${tr('Soukromí a pravidla')}</h1>
 <h2>${tr('Co je vidět ostatním')}</h2><p>${tr('Inzeráty na pokoje vidí každý. Inzeráty lidí, kteří hledají bydlení, vidí jen přihlášení. Tvůj e-mail ostatním neukazujeme. Instagram a Facebook vidí jen přihlášení, a jen dokud máš platný inzerát.')}</p>
-<h2>${tr('Co ukládáme')}</h2><p>${tr('E-mail, profil, návyky, odkazy na sociální sítě, inzeráty, fotky, uložené nabídky a nahlášení. Inzerát zmizí z nabídky po 60 dnech. Účet i s daty smažeš v profilu.')}</p><p>${tr('Polohu pokoje ukládáme jen přibližně, asi na 100 metrů. Mapu stahuje tvůj prohlížeč přímo ze serverů OpenStreetMap, ty proto uvidí tvoji IP adresu.')}</p>
+<h2>${tr('Co ukládáme')}</h2><p>${tr('E-mail, profil, návyky, odkazy na sociální sítě, inzeráty, fotky, uložené nabídky, nahlášení a krátce i to, čí kontakt sis zobrazil/a (kvůli ochraně před hromadným stahováním). Inzerát zmizí z nabídky po 60 dnech. Účet i s daty smažeš v profilu.')}</p><p>${tr('Polohu pokoje ukládáme jen přibližně, asi na 100 metrů. Mapu stahuje tvůj prohlížeč přímo ze serverů OpenStreetMap, ty proto uvidí tvoji IP adresu.')}</p>
 <h2>${tr('Kdo aplikaci provozuje')}</h2><p>${tr('Provozuje ji David. S dotazem, žádostí o svoje údaje nebo jejich smazání napiš na <a href="mailto:stabld@seznam.cz">stabld@seznam.cz</a>. Data jsou uložená u služby Supabase v Německu a web běží u služby Netlify.')}</p>
 <p>${tr('Údaje používáme jen k tomu, aby se lidé v aplikaci našli. Nikomu je neprodáváme a nepoužíváme sledovací cookies.')}</p>
 <h2>${tr('Pravidla')}</h2><p>${tr('Aplikace je zdarma a bez reklam. Je pro lidi od 18 let. Uživatele neověřujeme, proto nikdy neposílej peníze, dokud byt neuvidíš a nemáš smlouvu. Podvody a nevhodné inzeráty nahlas přímo u inzerátu. Po třech nahlášeních se inzerát skryje, dokud ho neposoudíme.')}</p></div>`);

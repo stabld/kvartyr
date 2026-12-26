@@ -9,6 +9,9 @@ export const sb = configured ? createClient(url, key, { auth: { flowType: 'impli
 
 export const MESSAGES = {
   too_many_listings: 'Můžeš mít nejvýš 10 inzerátů. Nejdřív nějaký smaž.',
+  too_many_contacts: 'Dnes už sis zobrazil/a hodně kontaktů. Další uvidíš zítra.',
+  too_many_reports: 'Dnes už máš nahlášení dost. Zkus to zítra.',
+  under_review: 'Tvůj inzerát nahlásilo víc lidí, takže teď nový přidat nejde.',
   'Invalid login credentials': 'E-mail nebo heslo nesedí.',
   'already registered': 'Tenhle e-mail už účet má. Přihlas se.',
   'should be different': 'Tohle heslo už máš nastavené.',
@@ -62,6 +65,8 @@ export const getProfile = (id) => run(sb.from('profiles').select('*').eq('id', i
 export const saveProfile = (row) => run(sb.from('profiles').upsert(row).select().single());
 
 export const getContact = (user) => run(sb.from('contacts').select('instagram,facebook').eq('user_id', user).maybeSingle());
+// Cizí kontakt vydává databáze po jednom a s denním limitem.
+export const getListingContact = (listing) => run(sb.rpc('listing_contact', { p_listing: listing }).maybeSingle());
 export const saveContact = (row) => run(sb.from('contacts').upsert(row).select('instagram,facebook').single());
 
 export const getSaved = async () => (await run(sb.from('saved').select('listing_id'))).map((r) => r.listing_id);

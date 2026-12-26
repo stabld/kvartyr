@@ -31,4 +31,6 @@ a ověří pravidla přístupu. Existující databázi toho jména smaže.
 ## Správa
 
 Kdo je v tabulce `admins`, vidí v profilu odkaz Nahlášené inzeráty. Po třech nahlášeních se inzerát sám skryje.
+Kdo takový inzerát smaže, 30 dní nepřidá nový. Omezení zruší `delete from reports where owner_id = '...' and listing_id is null`.
+Cizí kontakt vydává funkce `listing_contact`, nejvýš 60 lidí za den na účet. Jeden účet nahlásí nejvýš 10 inzerátů denně.
 Fotky se před nahráním zmenší v prohlížeči a ukládají se do úložiště `fotky`. Pokoj musí mít aspoň jednu fotku, hlídá to formulář. Ukázky mají kreslený obrázek.
