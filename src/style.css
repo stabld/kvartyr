@@ -2,10 +2,13 @@
 :root {
   color-scheme: light;
   --bg: #fff; --ink: #1d1a16; --soft: #655e55; --line: #e8e3dc; --edge: #978d80; --field: #f6f2ed;
+  --font: "Plus Jakarta Sans", Onest, system-ui, sans-serif;
   --accent: #a8380f; --tint: #fbeae3; --red: #b3261e;
 }
+/* Plus Jakarta Sans nemá celou azbuku, ukrajinština proto zůstává v Onest. */
+:root:lang(uk) { --font: Onest, system-ui, sans-serif; }
 * { box-sizing: border-box; min-width: 0; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 Onest, system-ui, sans-serif; overflow-x: clip; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font); overflow-x: clip; }
 h1, h2, h3 { line-height: 1.2; margin: 0; text-wrap: balance; }
 h1 { font-size: clamp(30px, 4vw, 40px); font-weight: 700; letter-spacing: -.02em; outline: 0; }
 h2 { font-size: 22px; font-weight: 600; }
@@ -17,7 +20,8 @@ a { color: var(--accent); }
 
 /* Záhlaví a navigace */
 header .w { display: flex; align-items: center; gap: 24px; padding-block: 14px; }
-.logo { font-weight: 700; font-size: 20px; color: var(--accent); text-decoration: none; margin-right: auto; }
+.logo { display: flex; align-items: center; gap: 9px; font: 700 22px/1.2 "Plus Jakarta Sans", Onest, system-ui, sans-serif; color: var(--accent); text-decoration: none; margin-right: auto; }
+.logo svg { flex: none; }
 nav { display: flex; gap: 4px; }
 nav a { position: relative; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border-radius: 22px; color: var(--soft); font-weight: 600; text-decoration: none; }
 nav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -30,11 +34,11 @@ main { padding-bottom: 64px; }
 
 /* Formuláře a tlačítka */
 label { display: block; font-weight: 600; font-size: 14px; }
-input, select, textarea { font: 16px Onest, system-ui, sans-serif; width: 100%; min-height: 48px; margin-top: 6px; padding: 10px 14px; border: 1px solid var(--edge); border-radius: 14px; background: #fff; color: var(--ink); }
+input, select, textarea { font: 16px var(--font); width: 100%; min-height: 48px; margin-top: 6px; padding: 10px 14px; border: 1px solid var(--edge); border-radius: 14px; background: #fff; color: var(--ink); }
 input::placeholder, textarea::placeholder { color: var(--soft); opacity: 1; }
 input[type=date] { -webkit-appearance: none; appearance: none; } /* Safari na iPhonu jinak pole roztáhne */
 textarea { min-height: 110px; resize: vertical; }
-button, .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 20px; border: 0; border-radius: 24px; background: var(--field); color: var(--ink); font: 600 16px Onest, system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+button, .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 20px; border: 0; border-radius: 24px; background: var(--field); color: var(--ink); font: 600 16px var(--font); text-decoration: none; cursor: pointer; }
 .main { background: var(--accent); color: #fff; }
 button:disabled { opacity: .6; cursor: default; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -192,7 +196,7 @@ footer { padding-block: 20px; border-top: 1px solid var(--line); color: var(--so
 .map { position: relative; z-index: 0; height: 300px; border-radius: 18px; overflow: hidden; background: var(--field); font: inherit; } .map.tall { height: min(68vh, 640px); }
 .map .note { padding: 20px; } #map + .note { margin-top: 10px; }
 .map.leaflet-container a.leaflet-control-zoom-in, .map.leaflet-container a.leaflet-control-zoom-out { width: 44px; height: 44px; line-height: 44px; color: var(--ink); }
-.pin span { position: absolute; transform: translate(-50%, -50%); padding: 10px 12px; border: 2px solid #fff; border-radius: 22px; background: var(--accent); color: #fff; font: 700 14px/1.2 Onest, system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 8px #1d1a1655; }
+.pin span { position: absolute; transform: translate(-50%, -50%); padding: 10px 12px; border: 2px solid #fff; border-radius: 22px; background: var(--accent); color: #fff; font: 700 14px/1.2 var(--font); white-space: nowrap; box-shadow: 0 2px 8px #1d1a1655; }
 #place { display: grid; gap: 12px; } #place legend { margin-bottom: 4px; } #pick-center { justify-self: start; } #pick { cursor: crosshair; }
 .sum { display: grid; gap: 10px; padding: 20px 22px; border-radius: 22px; background: var(--tint); } .sum p { max-width: 65ch; }
 .where { display: grid; gap: 14px; } .where dl { gap: 0; } .where dl div { padding: 11px 0; border-bottom: 1px solid var(--line); }

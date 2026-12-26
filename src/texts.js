@@ -322,7 +322,7 @@ export default {
   'Přihlásit odkazem z e-mailu': ['Sign in with an e-mail link', 'Prihlásiť odkazom z e-mailu', 'Увійти за посиланням із пошти'],
 
   // Pravidla a patička
-  'Kvartýr, studentské spolubydlení v Brně a Olomouci': ['Kvartýr, student flatsharing in Brno and Olomouc', 'Kvartýr, študentské spolubývanie v Brne a Olomouci', 'Kvartýr, спільне житло для студентів у Брно та Оломоуці'],
+  'Naprivátě, studentské spolubydlení v Brně a Olomouci': ['Naprivátě, student flatsharing in Brno and Olomouc', 'Naprivátě, študentské spolubývanie v Brne a Olomouci', 'Naprivátě, спільне житло для студентів у Брно та Оломоуці'],
   'Jak to funguje': ['How it works', 'Ako to funguje', 'Як це працює'],
   'Soukromí a pravidla': ['Privacy and rules', 'Súkromie a pravidlá', 'Приватність і правила'],
   'Co je vidět ostatním': ['What others can see', 'Čo vidia ostatní', 'Що бачать інші'],

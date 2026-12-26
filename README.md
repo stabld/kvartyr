@@ -1,4 +1,4 @@
-# Kvartýr
+# Naprivátě
 
 Web pro mobil, kde studenti v Brně a Olomouci hledají pokoj nebo spolubydlící. Umí inzeráty, shodu podle návyků a kontakt přes Instagram nebo Facebook.
 Frontend je Vite a čistý JavaScript, účty a databázi obstará Supabase.

@@ -36,7 +36,7 @@ const show = (html, focus = true) => {
   app.classList.remove('swiping');
   app.innerHTML = html;
   const title = app.querySelector('h1')?.textContent;
-  document.title = title && location.hash.length > 1 && location.hash !== '#byty' ? `${title} · Kvartýr` : tr('Kvartýr, studentské spolubydlení v Brně a Olomouci');
+  document.title = title && location.hash.length > 1 && location.hash !== '#byty' ? `${title} · Naprivátě` : tr('Naprivátě, studentské spolubydlení v Brně a Olomouci');
   if (focus) { scrollTo(0, 0); app.querySelector('h1')?.focus({ preventScroll: true }); }
 };
 const go = (hash) => (location.hash === hash ? route() : (location.hash = hash));
