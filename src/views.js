@@ -1,5 +1,5 @@
 // Šablony obrazovek. Vše, co napsali lidé, musí projít esc().
-import { ALL_SCHOOLS, CITIES, HABITS, NO_SCHOOL, QUESTIONS, REASONS, SCHOOLS, areas, fit, near, socialLink } from './constants.js';
+import { ALL_SCHOOLS, CITIES, HABITS, NO_SCHOOL, QUESTIONS, REASONS, SCHOOLS, answered, areas, clashes, fit, gap, near, socialLink } from './constants.js';
 import { face, room } from './drawings.js';
 import { around, hasPlace } from './geo.js';
 import { locale, plural, tr } from './i18n.js';
@@ -42,7 +42,18 @@ export const message = (title, text, action = '') =>
   body(`<div class="empty"><h1 tabindex="-1">${esc(title)}</h1><p>${esc(text)}</p>${action}</div>`);
 export const loading = () => body(`<p class="muted" role="status">${tr('Načítám…')}</p>`);
 
-const fitLabel = (x, S) => tr('Shoda {n} %', { n: fit(S.profile.hab, x.hab) });
+const names = (list) => list.map((h) => tr(h[0]).toLocaleLowerCase(locale())).join(', ');
+// Kouření a zvířata jsou stopka, procenta by u nich klamala. Bez odpovědí není co počítat.
+const clashText = (x, S) => {
+  const bad = clashes(S.profile.hab, x.hab);
+  return bad.length ? tr('Nesedí: {list}', { list: names(bad) }) : '';
+};
+const fitLabel = (x, S) => {
+  if (!answered(S.profile.hab)) return '';
+  const bad = clashText(x, S);
+  return `<span class="fit${bad ? ' no' : ''}">${bad || tr('Shoda {n} %', { n: fit(S.profile.hab, x.hab) })}</span>`;
+};
+const askHabits = () => `<a href="#uvod">${tr('Odpověz na pět otázek a uvidíš shodu')}</a>`;
 const heart = (x, S) => `<button class="save" data-save="${x.id}" aria-pressed="${S.saved.includes(x.id)}" aria-label="${tr('Uložit')}: ${esc(x.title || x.name)}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S3 14.500 3 8.500A4.700 4.700 0 0 1 12 6a4.700 4.700 0 0 1 9 2.500C21 14.500 12 20 12 20z"/></svg></button>`;
 
 // Do jména u pokoje se dá napsat víc lidí („Marek a Ondra“). Každý dostane tvář, zbytek se dopočítá.
@@ -73,11 +84,11 @@ const ride = (x) => {
 
 export const card = (x, S) => {
   const mine = x.owner_id === S.user?.id;
-  const label = `<span class="fit">${mine ? tr('Tvůj inzerát') : fitLabel(x, S)}</span>${x.sample ? ` <span class="tag">${tr('Ukázka')}</span>` : ''}`;
+  const label = `${mine ? `<span class="fit">${tr('Tvůj inzerát')}</span>` : fitLabel(x, S)}${x.sample ? ` <span class="tag">${tr('Ukázka')}</span>` : ''}`;
   const save = mine ? '' : heart(x, S);
   return isFlat(x)
     ? `<article class="card"><div class="who">${faces(x)}<div><h3><a href="${link(x)}">${esc(group(x))}</a></h3>${bio(x)}${label}</div><b class="cost">${kc(total(x))}</b></div><div class="pic">${x.photos?.length ? img(x.photos[0], `${tr('Fotka')}: ${x.title}`) : room(x)}${save}</div><p class="name">${esc(x.title)}</p><p class="muted small">${esc(tr(x.area))} · ${x.m2} m² · ${date(x.available_from)}</p>${ride(x)}</article>`
-    : `<article class="card person">${save}<div class="who">${face(x.id)}<div><h3><a href="${link(x)}">${esc(x.name)}, ${x.age}</a></h3><p class="muted small">${esc(tr(x.school))}</p></div></div>${x.description ? `<p>${esc(x.description)}</p>` : ''}<p class="muted">${esc(tr(x.area))} · ${tr('do')} ${kc(x.rent)} · ${date(x.available_from)}</p><p>${label}</p></article>`;
+    : `<article class="card person">${save}<div class="who">${face(x.id)}<div><h3><a href="${link(x)}">${esc(x.name)}, ${x.age}</a></h3><p class="muted small">${esc(tr(x.school))}</p></div></div>${x.description ? `<p>${esc(x.description)}</p>` : ''}<p class="muted">${esc(tr(x.area))} · ${tr('do')} ${kc(x.rent)} · ${date(x.available_from)}</p>${label && `<p>${label}</p>`}</article>`;
 };
 
 export const filterText = (kind, f, city) => [
@@ -117,15 +128,14 @@ const swipeCard = (x, S, front) => {
     : [tr('chce {area}', { area: tr(x.area) }), date(x.available_from)];
   const more = flat ? [a && matesText(x.mates), x.dep ? `${tr('kauce')} ${kc(x.dep)}` : tr('bez kauce'), schools.length && tr('blízko {school}', { school: schools.join(', ') })].filter(Boolean) : [];
   const habit = (h, i) => {
-    const gap = Math.abs(x.hab[i] - S.profile.hab[i]);
-    const [cls, mark, text] = [['same', '✓', tr('shoda')], ['near', '≈', tr('skoro')], ['far', '✕', tr('rozdíl')]][gap];
+    const [cls, mark, text] = [['same', '✓', tr('shoda')], ['near', '≈', tr('skoro')], ['far', '✕', tr('rozdíl')]][gap(i, x.hab, S.profile.hab)];
     return `<li class="${cls}"><i aria-hidden="true">${mark}</i><b>${tr(h[0])}</b><span>${tr(h[2][x.hab[i]])}</span><em class="sr">${text}</em></li>`;
   };
   return `<article class="swipe${front ? ' front' : ''}" data-id="${x.id}"${front ? '' : ' aria-hidden="true" inert'}>
 <div class="shot">${!flat ? face(x.id) : x.photos?.length ? img(x.photos[0], `${tr('Fotka')}: ${x.title}`) : room(x)}<span class="stamp yes" aria-hidden="true">${tr('Uložit')}</span><span class="stamp nope" aria-hidden="true">${tr('Přeskočit')}</span>${x.sample ? `<span class="tag">${tr('Ukázka')}</span>` : ''}</div>
-<div class="info"><div class="who">${flat ? faces(x) : ''}<div><h2><a href="${link(x)}" draggable="false">${esc(flat ? group(x) : `${x.name}, ${x.age}`)}</a></h2>${bio(x)}<span class="fit">${fitLabel(x, S)}</span></div><b class="cost">${flat ? kc(total(x)) : `${tr('do')} ${kc(x.rent)}`}<small>${flat ? tr('s energiemi') : tr('měsíčně')}</small></b></div>
+<div class="info"><div class="who">${flat ? faces(x) : ''}<div><h2><a href="${link(x)}" draggable="false">${esc(flat ? group(x) : `${x.name}, ${x.age}`)}</a></h2>${bio(x)}${fitLabel(x, S)}</div><b class="cost">${flat ? kc(total(x)) : `${tr('do')} ${kc(x.rent)}`}<small>${flat ? tr('s energiemi') : tr('měsíčně')}</small></b></div>
 ${flat ? `<p class="name">${esc(x.title)}</p>` : ''}<p class="muted small">${esc(facts.join(' · '))}${more.length ? `<span class="wide"> · ${esc(more.join(' · '))}</span>` : ''}</p>
-${x.description ? `<p class="about">${esc(x.description)}</p>` : ''}<ul class="fits" aria-label="${tr('Návyky ve srovnání s tvými')}">${HABITS.map(habit).join('')}</ul></div></article>`;
+${x.description ? `<p class="about">${esc(x.description)}</p>` : ''}${answered(S.profile.hab) ? `<ul class="fits" aria-label="${tr('Návyky ve srovnání s tvými')}">${HABITS.map(habit).join('')}</ul>` : `<p class="ask">${askHabits()}</p>`}</div></article>`;
 };
 export const deck = (kind, rows, S, { saved, skipped, any }) => modes(S, saved, kind) + (rows.length
   ? `<div class="swiper"><div class="deck" aria-live="polite">${rows.slice(0, 2).map((x, i) => swipeCard(x, S, i === 0)).reverse().join('')}</div>
@@ -155,7 +165,7 @@ ${cityPick(S.city)}<div class="picks"><button class="main" data-intro="byty">${t
 
 export const results = (kind, rows, any, S, saved) =>
   modes(S, saved, kind) +
-  `<div class="count"><span>${tr('Nalezeno')}: ${rows.length}</span><span>${tr('Shoda podle')} <a href="#profil">${tr('tvých návyků')}</a></span></div>` +
+  `<div class="count"><span>${tr('Nalezeno')}: ${rows.length}</span><span>${answered(S.profile.hab) ? `${tr('Shoda podle')} <a href="#profil">${tr('tvých návyků')}</a>` : askHabits()}</span></div>` +
   (rows.length ? `<div class="grid">${rows.map((x) => card(x, S)).join('')}</div>`
     : any ? `<div class="empty"><h2>${tr('Tady nic neodpovídá filtrům')}</h2><p>${tr('Zkus jinou čtvrť nebo uprav částku.')}</p><button data-reset="${kind}">${tr('Zrušit filtry')}</button></div>`
       : `<div class="empty"><h2>${kind === 'byty' ? tr('Zatím tu není žádný pokoj') : tr('Zatím tu nikdo nehledá bydlení')}</h2><p>${tr('Přidej první inzerát, zabere to minutu.')}</p><a class="btn main" href="#pridat">${tr('Přidat inzerát')}</a></div>`);
@@ -175,6 +185,7 @@ export const detail = (x, S, contact) => {
   const flat = isFlat(x);
   const mine = x.owner_id === S.user?.id;
   const write = contactButtons(x, S, contact);
+  const compare = !mine && answered(S.profile.hab);
   return body(`<a class="back" href="#${x.kind}">${flat ? tr('Zpět na pokoje') : tr('Zpět na lidi')}</a>${x.sample ? `<p class="note" style="margin:8px 0 16px"><span class="tag">${tr('Ukázka')}</span> ${tr('Tenhle inzerát je vymyšlený.')}</p>` : ''}<div class="two"><div class="stack2">
 <div class="who">${flat ? faces(x) : face(x.id)}<div><h1 tabindex="-1">${esc(flat ? x.title : `${x.name}, ${x.age}`)}</h1><p class="muted">${flat ? `${esc(group(x))} · ${esc(tr(x.area))}</p>${bio(x)}<p>` : `${esc(tr(x.school))} · ${tr('chce bydlet')}: ${esc(tr(x.area))}`}</p></div></div>
 ${!flat ? '' : x.photos?.length
@@ -183,9 +194,9 @@ ${!flat ? '' : x.photos?.length
 ${x.description ? `<p style="max-width:65ch;white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.description)}</p>` : ''}
 ${mine ? '' : `<div class="reach mob">${write}</div>`}
 ${flat ? place(x, S, mine) : ''}
-<section><h2>${mine ? tr('Návyky v inzerátu') : tr('Shoda soužití {n} %', { n: fit(S.profile.hab, x.hab) })}</h2><div class="hab">${mine ? '' : `<div class="muted"><span></span><span>${flat ? tr('Byt') : esc(x.name)}</span><span>${tr('Ty')}</span></div>`}
-${HABITS.map((h, i) => `<div><span class="muted">${tr(h[0])}</span><span>${tr(h[2][x.hab[i]])}</span>${mine ? '' : `<span class="${Math.abs(x.hab[i] - S.profile.hab[i]) > 1 ? 'no' : ''}">${tr(h[2][S.profile.hab[i]])}</span>`}</div>`).join('')}</div>
-${mine ? '' : `<p class="note" style="margin-top:10px">${tr('Červeně jsou věci, o kterých si promluv předem.')}</p>`}</section></div>
+<section><h2>${mine ? tr('Návyky v inzerátu') : !compare ? tr('Návyky') : clashText(x, S) || tr('Shoda soužití {n} %', { n: fit(S.profile.hab, x.hab) })}</h2><div class="hab">${!compare ? '' : `<div class="muted"><span></span><span>${flat ? tr('Byt') : esc(x.name)}</span><span>${tr('Ty')}</span></div>`}
+${HABITS.map((h, i) => `<div><span class="muted">${tr(h[0])}</span><span>${tr(h[2][x.hab[i]])}</span>${!compare ? '' : `<span class="${gap(i, x.hab, S.profile.hab) > 1 ? 'no' : ''}">${tr(h[2][S.profile.hab[i]])}</span>`}</div>`).join('')}</div>
+${mine ? '' : `<p class="note" style="margin-top:10px">${compare ? tr('Červeně jsou věci, o kterých si promluv předem.') : askHabits()}</p>`}</section></div>
 <aside class="panel"><p class="price">${flat ? kc(total(x)) : `${tr('Do')} ${kc(x.rent)}`} <small>${tr('měsíčně')}</small></p><dl>
 ${flat ? `<div><dt>${tr('Nájem')}</dt><dd>${kc(x.rent)}</dd></div><div><dt>${tr('Energie a služby')}</dt><dd>${kc(x.fees)}</dd></div><div><dt>${tr('Vratná kauce')}</dt><dd>${kc(x.dep)}</dd></div><div><dt>${tr('Pokoj')}</dt><dd>${x.m2} m²</dd></div><div><dt>${tr('V bytě')}</dt><dd>${matesText(x.mates)}</dd></div><div><dt>${tr('Nabízí')}</dt><dd>${esc(x.name)}</dd></div>` : ''}
 <div><dt>${tr('Nastěhování')}</dt><dd>${date(x.available_from)}</dd></div>${x.created_at ? `<div><dt>${tr('Přidáno')}</dt><dd>${day(x.created_at)}</dd></div>` : ''}</dl>
@@ -195,10 +206,10 @@ ${flat ? `<p class="small">${tr('Neposílej kauci, dokud byt neuvidíš a nemá�
 ${x.sample ? '' : `<details><summary>${tr('Nahlásit inzerát')}</summary><div class="acts" style="margin-top:10px">${REASONS.map(([k, t]) => `<button data-report="${x.id}" data-reason="${k}">${tr(t)}</button>`).join('')}</div></details>`}`}</aside></div>`);
 };
 
-const segment = (name, list, value, cls = '') =>
-  `<div class="seg ${cls}">${list.map(([k, t]) => `<label><input type="radio" id="${name}-${k}" name="${name}" value="${k}"${String(k) === String(value) ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>`;
-const habits = (value, prefix) =>
-  HABITS.map((h, i) => `<fieldset><legend>${tr(h[0])}</legend>${segment(prefix + i, h[2].map((t, j) => [j, tr(t)]), value[i])}</fieldset>`).join('');
+const segment = (name, list, value, cls = '', attrs = '') =>
+  `<div class="seg ${cls}">${list.map(([k, t]) => `<label><input type="radio" id="${name}-${k}" name="${name}" value="${k}"${String(k) === String(value) ? ' checked' : ''}${attrs}><span>${t}</span></label>`).join('')}</div>`;
+const habits = (value, prefix, attrs = '') =>
+  HABITS.map((h, i) => `<fieldset><legend>${tr(h[0])}</legend>${segment(prefix + i, h[2].map((t, j) => [j, tr(t)]), value[i], '', attrs)}</fieldset>`).join('');
 
 export const photos = (list, busy) => `<legend>${tr('Fotky pokoje (aspoň jedna)')}</legend>${list.length ? `<div class="shots">${list.map((p, i) => `<div>${img(p, `${tr('Fotka')} ${i + 1}`)}<div class="acts">${i ? `<button type="button" data-cover="${esc(p)}">${tr('Dát první')}</button>` : `<span class="small">${tr('Hlavní')}</span>`}<button type="button" data-unphoto="${esc(p)}" aria-label="${tr('Odebrat')} ${tr('Fotka')} ${i + 1}">${tr('Odebrat')}</button></div></div>`).join('')}</div>` : ''}
 ${busy ? `<p class="muted" role="status">${tr('Nahrávám…')}</p>` : list.length < 5 ? `<label class="btn pick">${list.length ? tr('Přidat další') : tr('Vybrat fotky')}<input id="photo-input" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>` : ''}
@@ -236,7 +247,7 @@ ${flat ? `<fieldset id="place"><legend>${tr('Kde pokoj je')}</legend><p class="n
 ${flat ? `<div class="row">${select('fees', 'Energie a služby', range(0, 5000, 250, kc), kc)}${select('dep', 'Vratná kauce', range(0, 40000, 1000, kc), kc)}</div>
 <div class="row">${select('m2', 'Velikost pokoje', range(6, 40, 1, m2), m2)}${select('mates', 'Kolik lidí už v bytě bydlí', range(0, 8, 1, String))}</div>` : ''}
 ${input('available_from', 'Nastěhování od', 'type="date" required')}
-<h2>${flat ? tr('Jak to u vás chodí') : tr('Jak bydlíš')}</h2>${habits(d.hab, 'fh')}
+<h2>${flat ? tr('Jak to u vás chodí') : tr('Jak bydlíš')}</h2>${habits(d.hab, 'fh', ' required')}
 ${flat ? `<fieldset id="photos">${photos(d.photos ?? [])}</fieldset>${input('title', 'Název inzerátu (nepovinný)', 'maxlength="70"')}` : ''}
 <label>${tr('Popis (nepovinný)')}<textarea id="f-description" name="description" maxlength="800">${esc(d.description)}</textarea></label>
 <h2>${tr('Kde tě zastihnou')}</h2>${contactFields(d, 'f')}
@@ -248,7 +259,7 @@ export const profile = (S) => {
   const mine = S.user ? S.listings.filter((x) => x.owner_id === S.user.id) : [];
   return top(tr('Tvůj profil'), tr('Podle návyků se počítá shoda u každé nabídky. Změny se ukládají hned.')) + body(`<form class="f" id="prof">
 <div class="row"><label>${tr('Jméno')}<input id="p-name" name="name" maxlength="40" autocomplete="given-name" value="${esc(S.profile.name)}"></label>
-<label>${tr('Škola')}<select id="p-school" name="school">${options(schoolOptions(), S.profile.school, tr('Vyber'))}</select></label></div>${habits(S.profile.hab, 'ph')}${S.user ? `<h2>${tr('Kde tě zastihnou')}</h2>${contactFields(S.contact, 'p')}` : ''}</form>
+<label>${tr('Škola')}<select id="p-school" name="school">${options(schoolOptions(), S.profile.school, tr('Vyber'))}</select></label></div>${habits(S.profile.hab, 'ph')}<p class="note" id="hab-note"${answered(S.profile.hab) ? ' hidden' : ''}>${tr('Shoda se ukáže, až odpovíš na všech pět otázek.')}</p>${S.user ? `<h2>${tr('Kde tě zastihnou')}</h2>${contactFields(S.contact, 'p')}` : ''}</form>
 ${mine.length ? `<h2 style="margin:36px 0 16px">${tr('Tvoje inzeráty')}</h2><div class="grid">${mine.map((x) => card(x, S)).join('')}</div>` : ''}
 <h2 style="margin:36px 0 16px">${tr('Účet')}</h2>
 ${S.user ? `<p style="margin-bottom:12px">${tr('Přihlášení')}: ${esc(S.user.email)}</p><div class="acts">${S.admin ? `<a class="btn" href="#sprava">${tr('Nahlášené inzeráty')}</a>` : ''}<button data-signout>${tr('Odhlásit')}</button><button data-delete-account>${tr('Smazat účet')}</button></div>
@@ -297,8 +308,8 @@ const summary = (x, S, mine) => {
     const best = kindOf(a);
     text.push(tr('{kind} ze zastávky {stop} je {walk}.', { kind: best[1], stop: a[best[0]].name, walk: minutes(a[best[0]]) }));
   }
-  if (!mine) {
-    const pick = (gap) => HABITS.filter((_, i) => Math.abs(x.hab[i] - S.profile.hab[i]) === gap).map((h) => tr(h[0]).toLocaleLowerCase(locale())).join(', ');
+  if (!mine && answered(S.profile.hab)) {
+    const pick = (n) => names(HABITS.filter((_, i) => gap(i, x.hab, S.profile.hab) === n));
     if (pick(0)) text.push(tr('Shodnete se v tomhle: {list}.', { list: pick(0) }));
     if (pick(2)) text.push(tr('Předem si promluvte o tomhle: {list}.', { list: pick(2) }));
   }

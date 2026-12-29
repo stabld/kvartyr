@@ -1,6 +1,6 @@
 import * as api from './api.js';
 import * as view from './views.js';
-import { CITIES, DEFAULT_HAB, areas, fit, near, socialName } from './constants.js';
+import { CITIES, answered, areas, clashes, fit, near, noHabits, socialName } from './constants.js';
 import { hasPlace, loadGeo } from './geo.js';
 import { LANGS, guessLang, lang, setLang, tr } from './i18n.js';
 import { pickPlace, showAll, showPlace } from './map.js';
@@ -20,7 +20,7 @@ const store = {
 };
 
 const emptyFilter = () => ({ area: '', near: '', max: '', by: '', sort: 'fit' });
-const guestProfile = () => store.get('profile', { name: '', school: '', hab: [...DEFAULT_HAB] });
+const guestProfile = () => store.get('profile', { name: '', school: '', hab: noHabits() });
 const S = {
   city: CITIES.includes(store.get('city')) ? store.get('city') : CITIES[0],
   user: null, admin: false, listings: [], profile: guestProfile(), saved: store.get('saved', []),
@@ -70,7 +70,8 @@ function drawList(kind) {
     (!f.max || (flat ? view.total(x) <= +f.max : x.rent >= +f.max)) &&
     (!f.by || x.available_from <= f.by));
   const mine = (x) => Number(x.owner_id === S.user?.id);
-  const score = (x) => fit(S.profile.hab, x.hab);
+  // Nabídky, které kvůli kouření nebo zvířatům nesedí, jsou až na konci.
+  const score = (x) => (answered(S.profile.hab) ? fit(S.profile.hab, x.hab) - 100 * clashes(S.profile.hab, x.hab).length : 0);
   rows.sort({
     fit: (a, b) => mine(b) - mine(a) || score(b) - score(a),
     price: (a, b) => (view.total(a) - view.total(b)) * (flat ? 1 : -1),
@@ -192,11 +193,16 @@ async function route() {
 
 // Akce --------------------------------------------------------------------------
 
+// Nedokončené odpovědi do databáze nejdou.
+const profileRow = () => ({
+  id: S.user.id, name: S.profile.name.trim(), school: S.profile.school,
+  ...(answered(S.profile.hab) ? { hab: S.profile.hab } : {}),
+});
 let profileTimer;
 const flushProfile = () => {
   clearTimeout(profileTimer);
   profileTimer = null;
-  if (S.user) return attempt(() => api.saveProfile({ id: S.user.id, name: S.profile.name.trim(), school: S.profile.school, hab: S.profile.hab }));
+  if (S.user) return attempt(() => api.saveProfile(profileRow()));
   store.set('profile', S.profile);
 };
 
@@ -364,7 +370,12 @@ async function publish() {
   dropPhotos(before);
   S.draft = null;
   store.set('draft', null);
-  if (!S.profile.name) { [S.profile.name] = view.people(row); flushProfile(); }
+  // Co v profilu chybí, doplní se z inzerátu.
+  if (!S.profile.name || !answered(S.profile.hab)) {
+    S.profile.name ||= view.people(row)[0];
+    if (!answered(S.profile.hab)) S.profile.hab = [...row.hab];
+    flushProfile();
+  }
   go(view.link(saved));
   toast(d.id ? tr('Změny jsou uložené.') : tr('Inzerát je zveřejněný.'));
 }
@@ -477,7 +488,10 @@ document.addEventListener('input', (e) => {
   }
   if (form === 'prof' && !(t.name in S.contact)) {
     const h = t.name.match(/^ph(\d)$/);
-    if (h) S.profile.hab[h[1]] = +value;
+    if (h) {
+      S.profile.hab[h[1]] = +value;
+      $('hab-note').hidden = answered(S.profile.hab);
+    }
     else S.profile[t.name] = value;
     clearTimeout(profileTimer);
     profileTimer = setTimeout(flushProfile, 500);
@@ -530,7 +544,9 @@ async function loadUser() {
   const [profile, saved, contact, admin] = await Promise.all([api.getProfile(id), api.getSaved(), api.getContact(id), api.isAdmin()]);
   S.admin = admin;
   S.contact = contact ?? { instagram: '', facebook: '' };
-  S.profile = profile ?? (await api.saveProfile({ id, ...guestProfile() }));
+  const guest = guestProfile();
+  S.profile = { ...(profile ?? guest), hab: profile?.hab ?? guest.hab };
+  if (!profile || (!profile.hab && answered(guest.hab))) await api.saveProfile(profileRow());
   const kept = store.get('saved', []);
   const shown = kept.filter(isSample);
   const local = kept.filter((x) => !isSample(x) && !saved.includes(x) && S.listings.some((l) => l.id === x));

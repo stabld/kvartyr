@@ -20,6 +20,9 @@ insert into auth.users values (:'a'), (:'b'), (:'c');
 set role authenticated;
 select pg_temp.login(:'a');
 insert into profiles (id, name) values (:'a', 'Klára');
+select pg_temp.ok(hab is null, 'nový profil nemá návyky') from profiles where id = :'a';
+select pg_temp.fails($$update profiles set hab = '{1,null,1,0,1}'$$, 'neúplné návyky');
+update profiles set hab = '{1,1,1,0,1}';
 insert into listings (kind, area, rent, m2, mates, available_from, title, name, hab)
   values ('byty', 'Veveří', 6000, 14, 2, '2027-02-01', 'Pokoj', 'Klára', '{1,1,1,0,1}') returning id as flat \gset
 select pg_temp.fails($$insert into listings (owner_id, kind, area, rent, m2, mates, available_from, title, name, hab)

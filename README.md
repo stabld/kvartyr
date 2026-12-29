@@ -28,6 +28,11 @@ a ověří pravidla přístupu. Existující databázi toho jména smaže.
 - Zastávky, obchody a fakulty jsou v `public/geo`. Obnoví je `scripts/geo.py`, návod je v něm. Shrnutí pokoje se skládá z těchto dat, není v něm AI.
 - Texty se píšou česky v kódu přes `tr()`, překlady jsou v `src/texts.js`. `npm run test:lang` ohlídá, že žádný nechybí.
 
+## Shoda
+
+- Kouření a zvířata jsou stopka: když se v nich dva lidé rozcházejí úplně, místo procent se ukáže „Nesedí“ a nabídka je na konci. Pravidla jsou v `src/constants.js`.
+- Dokud člověk neodpoví na všech pět otázek, procenta se neukazují. V inzerátu jsou otázky povinné.
+
 ## Obnova hesla
 
 - `#zapomenute-heslo` pošle odkaz, `#obnova-<kód>` nebo `#nove-heslo` nastaví nové heslo. Ostatní zařízení se přitom odhlásí.

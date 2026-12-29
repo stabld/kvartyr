@@ -55,7 +55,9 @@ export const HABITS = [
 ];
 // Otázky v úvodu, ve stejném pořadí jako HABITS.
 export const QUESTIONS = ['Jak to máš s úklidem?', 'Jaký máš režim?', 'Jak často chceš návštěvy?', 'Co kouření v bytě?', 'A co zvířata?'];
-export const DEFAULT_HAB = [1, 1, 1, 0, 1];
+// Dokud člověk neodpoví na všechny otázky, je na místě odpovědi null a shoda se neukazuje.
+export const noHabits = () => HABITS.map(() => null);
+export const answered = (hab) => !hab.includes(null);
 
 export const REASONS = [['podvod', 'Vypadá to na podvod'], ['nevhodne', 'Nevhodný obsah'], ['neaktualni', 'Už neplatí']];
 
@@ -75,6 +77,12 @@ export const socialName = (net, text) => {
 };
 export const socialLink = (net, name) => (net === 'instagram' ? 'https://www.instagram.com/' : 'https://www.facebook.com/') + name;
 
+// Rozdíl v jednom návyku: 0 shoda, 1 skoro, 2 rozdíl. Komu zvíře nevadí, ten si rozumí s oběma stranami.
+const SMOKING = 3;
+const PETS = 4;
+export const gap = (i, a, b) => (i === PETS && (a[i] === 1 || b[i] === 1) ? 0 : Math.abs(a[i] - b[i]));
+// Kouření a zvířata nejde vyvážit shodou jinde. Vrací návyky, kvůli kterým spolu dva lidé bydlet nemůžou.
+export const clashes = (a, b) => HABITS.filter((_, i) => (i === SMOKING || i === PETS) && gap(i, a, b) === 2);
 // Shoda dvou lidí v procentech.
 export const fit = (a, b) =>
-  Math.round(100 - HABITS.reduce((sum, h, i) => sum + (h[1] * Math.abs(a[i] - b[i])) / 2, 0));
+  Math.round(100 - HABITS.reduce((sum, h, i) => sum + (h[1] * gap(i, a, b)) / 2, 0));
